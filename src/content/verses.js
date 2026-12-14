@@ -73,6 +73,15 @@ export const ui = {
   tr: {
     join: 'Katıl',
     lang: 'Dil',
+    flowLabel: 'Sayfa akışı',
+    flowSteps: {
+      sky: 'Gök',
+      descent: 'İniş',
+      earth: 'Toprak',
+      road: 'Yol',
+      invitation: 'Davet',
+      postcard: 'Kartpostal',
+    },
     joinTitle: 'Listeye katıl',
     joinNote: 'Bu bölüm yakında.',
     heroLine: 'Hiç tanımadığın birinden bir kart.',
@@ -83,6 +92,15 @@ export const ui = {
   en: {
     join: 'Join',
     lang: 'Language',
+    flowLabel: 'Page journey',
+    flowSteps: {
+      sky: 'Sky',
+      descent: 'Descent',
+      earth: 'Earth',
+      road: 'Road',
+      invitation: 'Invitation',
+      postcard: 'Postcard',
+    },
     joinTitle: 'Join the list',
     joinNote: 'This section is coming soon.',
     heroLine: 'A card from someone you’ve never met.',

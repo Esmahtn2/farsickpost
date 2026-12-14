@@ -3,7 +3,7 @@ import DescentScene from './components/DescentScene.jsx';
 import EarthScene from './components/EarthScene.jsx';
 import HandsScene from './components/HandsScene.jsx';
 import InvitationScene from './components/InvitationScene.jsx';
-import ScrollRainbow from './components/ScrollRainbow.jsx';
+import FlowBar from './components/FlowBar.jsx';
 import JoinButton from './components/JoinButton.jsx';
 import PaintingStage from './components/PaintingStage.jsx';
 import GrainOverlay from './components/GrainOverlay.jsx';
@@ -62,7 +62,7 @@ export default function App() {
         <JoinButton label={t.join} />
       </header>
 
-      <ScrollRainbow />
+      <FlowBar label={t.flowLabel} steps={t.flowSteps} />
 
       <main>
         <div className={stageMode === 'gl' ? 'scenes is-gl' : 'scenes'}>

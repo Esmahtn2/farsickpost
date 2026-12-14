@@ -689,7 +689,7 @@ body {
 
   .museum-label {
     right: auto;
-    bottom: 5vh;
+    bottom: 4.4rem;
     left: 50%;
     width: 88vw;
     font-size: 0.82rem;
@@ -846,12 +846,16 @@ body {
 @media (max-width: 767px) {
   .hero {
     top: auto;
-    bottom: 15vh;
+    bottom: 18vh;
     left: 50%;
     width: 88vw;
     max-width: none;
     text-align: center;
     translate: -50% 0;
+  }
+
+  .hero__cue {
+    bottom: 4.5rem;
   }
 
   .hero__cue::after {
