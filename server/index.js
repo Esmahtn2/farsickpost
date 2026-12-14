@@ -2,7 +2,8 @@ import express from 'express';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isValidCity } from '../src/cities.js';
+import { createAppRouter } from './api.js';
+import { UPLOADS_DIR } from './db.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -14,10 +15,23 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 const PORT = Number(process.env.PORT) || 3001;
 const FORMSPREE_ID = (process.env.FORMSPREE_ID || '').trim();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
+function isValidCity(value) {
+  return value.length >= 2 && value.length <= 100 && !CONTROL_CHAR_RE.test(value);
+}
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json({ limit: '5kb' }));
+app.set('trust proxy', 1);
+
+// Temel güvenlik başlıkları
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 
 // Basit hız sınırı: IP başına dakikada 5 kayıt denemesi (bellekte tutulur).
 const WINDOW_MS = 60_000;
@@ -37,10 +51,25 @@ setInterval(() => {
   }
 }, WINDOW_MS).unref();
 
-app.post('/api/waitlist', async (req, res) => {
+app.get('/api/health', (req, res) => {
+  res.json({ ok: true, formConfigured: Boolean(FORMSPREE_ID) });
+});
+
+app.use('/api', createAppRouter());
+
+// Yüklenen kartpostal ön yüz fotoğrafları (EXIF temizlenmiş)
+app.use(
+  '/uploads',
+  express.static(UPLOADS_DIR, {
+    fallthrough: false,
+    maxAge: '7d',
+  }),
+);
+
+app.post('/api/waitlist', express.json({ limit: '5kb' }), async (req, res) => {
   const body = req.body ?? {};
   const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const city = typeof body.city === 'string' ? body.city : '';
+  const city = typeof body.city === 'string' ? body.city.trim() : '';
   const lang = body.lang === 'en' ? 'en' : 'tr';
 
   // Bot tuzağı doluysa kaydetmeden başarılı gibi yanıtla.

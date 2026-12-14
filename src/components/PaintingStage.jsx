@@ -66,11 +66,11 @@ function drawRainbowMask({ grid, points, bandWidth }) {
 
 // Tabloların sahnedeki sırası. Shader aynı anda iki yuva çizer (A ve boya ile
 // açılan B); her karede bu sıradan ekrandaki komşu çift seçilir.
-const SEQUENCE = ['descent', 'earth', 'handsA', 'handsB', 'ivory', 'invitation'];
+const SEQUENCE = ['descent', 'earth', 'handsA', 'handsB', 'invitation'];
 const HANDS_B_INDEX = SEQUENCE.indexOf('handsB');
 const INVITATION_INDEX = SEQUENCE.indexOf('invitation');
 
-/** Tek renkli küçük tuval: düz zemin dokusu ve boş maske için. */
+/** Tek renkli küçük tuval: boş maske dokusu için. */
 function solidCanvas(color) {
   const canvas = document.createElement('canvas');
   canvas.width = 2;
@@ -128,12 +128,6 @@ export default function PaintingStage({ onFail }) {
 
     const loadPainting = (layer) => {
       const { painting, texture } = layer;
-      if (painting.solid) {
-        // Düz renk zemin: görsel yüklenmez.
-        texture.image = solidCanvas(painting.solid);
-        layer.loaded = true;
-        return;
-      }
       // Doku sınırı büyük dosyaya yetmiyorsa küçültülmüş sürümü yükle.
       const tooBig = Math.max(painting.width, painting.height) > maxTexture;
       const image = new Image();
@@ -190,7 +184,7 @@ export default function PaintingStage({ onFail }) {
       };
     });
     layers.forEach(loadPainting);
-    const [descentLayer, earthLayer, handsALayer, handsBLayer, , invitationLayer] = layers;
+    const [descentLayer, earthLayer, handsALayer, handsBLayer, invitationLayer] = layers;
     const { descent } = PAINTINGS;
 
     const slotUniforms = (slot, layer) => ({

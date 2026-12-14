@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import DescentScene from './components/DescentScene.jsx';
 import EarthScene from './components/EarthScene.jsx';
 import HandsScene from './components/HandsScene.jsx';
@@ -7,12 +7,20 @@ import FlowBar from './components/FlowBar.jsx';
 import JoinButton from './components/JoinButton.jsx';
 import PaintingStage from './components/PaintingStage.jsx';
 import GrainOverlay from './components/GrainOverlay.jsx';
+import AppShell from './components/AppShell.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import DeskPage from './pages/DeskPage.jsx';
+import StampPage from './pages/StampPage.jsx';
+import LedgerPage from './pages/LedgerPage.jsx';
 import { useLenis } from './hooks/useLenis.js';
 import { ui, verses } from './content/verses.js';
+import { appCopy } from './content/appCopy.js';
 import { useStageMode } from './stage/stageStore.js';
+import { apiRequest } from './lib/api.js';
 
 const LANG_KEY = 'sentbyiris.lang';
 const LANGS = ['tr', 'en'];
+const APP_ROUTES = new Set(['/login', '/desk', '/stamp', '/ledger']);
 
 function initialLang() {
   try {
@@ -24,23 +32,14 @@ function initialLang() {
   return 'tr';
 }
 
-export default function App() {
-  const [lang, setLang] = useState(initialLang);
+function LandingPage({ lang, setLang, onNavigate }) {
   const t = ui[lang];
+  const deskLabel = appCopy[lang].nav.desk;
 
   useLenis();
 
   // 'gl': tabloları tek WebGL tuvali çizer. 'img': yedek <img> düzeni.
   const [stageMode, failStage] = useStageMode();
-
-  useEffect(() => {
-    document.documentElement.lang = lang;
-    try {
-      localStorage.setItem(LANG_KEY, lang);
-    } catch {
-      /* yok say */
-    }
-  }, [lang]);
 
   return (
     <>
@@ -59,6 +58,16 @@ export default function App() {
             </button>
           ))}
         </div>
+        <a
+          className="desk-link"
+          href="/desk"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate('/desk');
+          }}
+        >
+          {deskLabel}
+        </a>
         <JoinButton label={t.join} />
       </header>
 
@@ -67,11 +76,11 @@ export default function App() {
       <main>
         <div className={stageMode === 'gl' ? 'scenes is-gl' : 'scenes'}>
           {stageMode === 'gl' && (
-          <div className="stage-layer">
-            <PaintingStage onFail={failStage} />
-            <GrainOverlay />
-          </div>
-        )}
+            <div className="stage-layer">
+              <PaintingStage onFail={failStage} />
+              <GrainOverlay />
+            </div>
+          )}
           <DescentScene
             verses={verses[lang]}
             hero={{ line: t.heroLine, cue: t.scrollCue }}
@@ -89,5 +98,101 @@ export default function App() {
         </div>
       </main>
     </>
+  );
+}
+
+export default function App() {
+  const [lang, setLang] = useState(initialLang);
+  const [path, setPath] = useState(() => window.location.pathname || '/');
+  const [auth, setAuth] = useState({ loaded: false, user: null, devMode: false });
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      /* yok say */
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname || '/');
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const isAppRoute = APP_ROUTES.has(path);
+
+  useEffect(() => {
+    if (!isAppRoute) return;
+    let active = true;
+    apiRequest('/api/auth/me').then((res) => {
+      if (!active) return;
+      setAuth({
+        loaded: true,
+        user: res.ok && res.data.authenticated ? res.data.user : null,
+        devMode: Boolean(res.data?.devMode),
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAppRoute, path]);
+
+  const navigate = useCallback((to) => {
+    const url = new URL(to, window.location.origin);
+    window.history.pushState({}, '', `${url.pathname}${url.search}`);
+    setPath(url.pathname || '/');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const onLogout = useCallback(async () => {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+    setAuth((curr) => ({ ...curr, user: null }));
+    navigate('/login');
+  }, [navigate]);
+
+  const onAuthSuccess = useCallback(
+    (user) => {
+      setAuth((curr) => ({ ...curr, loaded: true, user }));
+      navigate(user.profileReady ? '/desk' : '/ledger?welcome=1');
+    },
+    [navigate],
+  );
+
+  if (!isAppRoute) {
+    return <LandingPage lang={lang} setLang={setLang} onNavigate={navigate} />;
+  }
+
+  let content = null;
+  if (!auth.loaded) {
+    content = <p className="iris-lead">…</p>;
+  } else if (!auth.user) {
+    content = <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} />;
+  } else if (path === '/stamp') {
+    content = <StampPage lang={lang} devMode={auth.devMode} />;
+  } else if (path === '/ledger') {
+    content = (
+      <LedgerPage
+        lang={lang}
+        user={auth.user}
+        onUserUpdated={(user) => setAuth((curr) => ({ ...curr, user }))}
+      />
+    );
+  } else {
+    content = <DeskPage lang={lang} onNavigate={navigate} />;
+  }
+
+  return (
+    <AppShell
+      lang={lang}
+      onLang={setLang}
+      path={path}
+      onNavigate={navigate}
+      user={auth.user}
+      onLogout={onLogout}
+    >
+      {content}
+    </AppShell>
   );
 }

@@ -4,91 +4,127 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Aydınlatma Metni — sentbyiris</title>
+    <title>Aydınlatma Metni — Sent by Iris</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap"
+      rel="stylesheet"
+    />
     <style>
       body {
         margin: 0;
-        background: #f3ead8;
-        color: #1c2a4a;
-        font-family: Georgia, 'Times New Roman', serif;
-        font-size: 1.0625rem;
+        background: #f4efe6;
+        color: #1c2633;
+        font-family: 'EB Garamond', Georgia, serif;
+        font-size: 1.125rem;
         line-height: 1.65;
       }
       .stripe {
-        height: 12px;
-        background: repeating-linear-gradient(-45deg, #b4472e 0 14px, #fbf6ea 14px 28px, #1c2a4a 28px 42px, #fbf6ea 42px 56px);
+        height: 4px;
+        background: linear-gradient(
+          90deg,
+          #c8635a 0%,
+          #dc9a5c 17%,
+          #e3cd7c 34%,
+          #93bd8e 51%,
+          #7fb0cf 68%,
+          #8a90c6 84%,
+          #ad88bd 100%
+        );
       }
       main {
         width: min(100% - 2.5rem, 42rem);
         margin: 0 auto;
-        padding: 2rem 0 4rem;
+        padding: 2rem 0 4.5rem;
+      }
+      nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-size: 0.9rem;
       }
       h1 {
-        font-size: 2rem;
-        line-height: 1.15;
-        margin: 1.5rem 0 0.5rem;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: clamp(2rem, 5vw, 2.75rem);
+        font-weight: 400;
+        font-style: italic;
+        line-height: 1.1;
+        margin: 1.75rem 0 0.75rem;
       }
       h2 {
-        font-size: 1.2rem;
+        font-family: 'Cormorant Garamond', Georgia, serif;
+        font-size: 1.35rem;
+        font-weight: 600;
         margin: 2rem 0 0.4rem;
       }
       p,
       ul {
-        margin: 0 0 0.8rem;
+        margin: 0 0 0.9rem;
       }
       a {
-        color: #9a3a24;
+        color: #b5533c;
+        text-underline-offset: 0.18em;
       }
       .draft {
-        padding: 0.9rem 1rem;
-        border: 2px dashed #b4472e;
-        background: #fbf6ea;
-        font-family: 'Courier New', monospace;
-        font-size: 0.9rem;
+        padding: 0.95rem 1.1rem;
+        border: 1px dashed #b5533c;
+        border-radius: 3px;
+        background: rgba(181, 83, 60, 0.06);
+        font-size: 0.95rem;
       }
       mark {
         background: #f4d58d;
-        padding: 0 0.2em;
+        padding: 0 0.25em;
+        border-radius: 2px;
       }
     </style>
   </head>
   <body>
     <div class="stripe"></div>
     <main>
-      <p><a href="/">← sentbyiris</a></p>
+      <nav>
+        <a href="/">← Sent by Iris</a>
+        <a href="/privacy.html" lang="en">English</a>
+      </nav>
 
       <p class="draft">
         TASLAK. Bu metin hukuki danışmanlık değildir ve yayından önce bir hukukçu tarafından gözden
-        geçirilmelidir. <mark>Sarı işaretli</mark> yerler doldurulmalıdır.
+        geçirilmelidir. <mark>Sarı işaretli</mark> alanlar doldurulmalıdır.
       </p>
 
       <h1>Bekleme Listesi Aydınlatma Metni</h1>
       <p>
         Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu’nun (“KVKK”) 10. maddesi uyarınca,
-        sentbyiris bekleme listesine katılırken paylaştığın kişisel verilerin nasıl işlendiğini
+        Sent by Iris bekleme listesine katılırken paylaştığın kişisel verilerin nasıl işlendiğini
         açıklar.
       </p>
 
       <h2>1. Veri sorumlusu</h2>
       <p>
         Veri sorumlusu: <mark>[ad soyad / unvan]</mark>, <mark>[adres]</mark>. İletişim:
-        <mark>merhaba@farsickpost.com</mark>
+        <mark>[iletişim e-postası]</mark>
       </p>
 
       <h2>2. İşlenen kişisel veriler</h2>
       <ul>
         <li>E-posta adresin</li>
-        <li>Seçtiğin şehir (ya da “Türkiye dışındayım” bilgisi)</li>
+        <li>Belirttiğin şehir bilgisi</li>
         <li>Dil tercihin ve rıza verdiğin tarih-saat</li>
       </ul>
-      <p>Ev adresi, telefon ya da kimlik bilgisi istemiyoruz.</p>
+      <p>Bekleme listesi aşamasında ev adresi, telefon ya da kimlik bilgisi istemiyoruz.</p>
 
       <h2>3. İşleme amaçları</h2>
       <ul>
-        <li>Seni bekleme listesine kaydetmek</li>
-        <li>sentbyiris başladığında ve önemli gelişmelerde sana e-posta ile haber vermek</li>
-        <li>Hangi şehirlerden ne kadar ilgi olduğunu toplu olarak ölçmek</li>
+        <li>Seni Sent by Iris bekleme listesine kaydetmek</li>
+        <li>Proje açıldığında ve önemli gelişmelerde sana e-posta ile haber vermek</li>
+        <li>Hangi şehirlerden ne kadar ilgi olduğunu toplu olarak değerlendirmek</li>
       </ul>
 
       <h2>4. Hukuki sebep ve toplama yöntemi</h2>
@@ -128,7 +164,7 @@
       </ul>
       <p>
         Rızanı istediğin zaman geri alabilir ve listeden çıkabilirsin. Bunun için
-        <mark>merhaba@farsickpost.com</mark> adresine yazman yeterli.
+        <mark>[iletişim e-postası]</mark> adresine yazman yeterli.
       </p>
 
       <p><small>Son güncelleme: <mark>[tarih]</mark></small></p>

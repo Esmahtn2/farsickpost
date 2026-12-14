@@ -20,9 +20,9 @@ export const stageStore = {
   scaleC: 1, // yavaş yaklaşma
   transition2: 0, // topraktan ellere (A hâli) boya ile açılma, 0-1
   transition3: 0, // ellerin A hâlinden B hâline boya ile açılma, 0-1
-  // D: davet tablosu (fildişi zeminden açılır)
-  finale: false, // true iken tuval fildişi zemin + davet tablosunu çizer
-  transition4: 0, // fildişinden davet tablosuna boya ile açılma, 0-1
+  // D: davet tablosu (eller tablosunun son karesi üstüne açılır)
+  finale: false, // true iken tuval eller B + davet tablosunu çizer
+  transition4: 0, // ellerden davet tablosuna boya ile açılma, 0-1
   scaleD: 1, // geri çekilme ölçeği
   originD: [0.5, 0.3], // ölçeğin merkezi (ekran UV'si)
 };

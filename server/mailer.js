@@ -1,0 +1,138 @@
+/**
+ * E-posta gönderici (Resend HTTP API — ek paket gerektirmez).
+ *
+ * .env içinde RESEND_API_KEY tanımlıysa gerçek e-posta gönderir;
+ * tanımlı değilse { sent: false, reason: 'not_configured' } döner.
+ */
+
+const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function isConfigured() {
+  return Boolean((process.env.RESEND_API_KEY || '').trim());
+}
+
+function mailFrom() {
+  // Resend test modunda kendi doğruladığın alan adın yoksa onboarding@resend.dev çalışır
+  // (yalnızca Resend hesabının kendi e-posta adresine gönderim yapar).
+  return (process.env.MAIL_FROM || '').trim() || 'Sent by Iris <onboarding@resend.dev>';
+}
+
+function wrapHtml({ heading, bodyHtml, ctaUrl, ctaLabel, footer }) {
+  return `<!doctype html>
+<html>
+  <body style="margin:0;padding:24px;background:#f4efe6;color:#1c2633;font-family:Georgia,'Times New Roman',serif;">
+    <div style="max-width:540px;margin:0 auto;background:#faf6ee;border:1px solid rgba(28,38,51,0.14);border-radius:4px;overflow:hidden;">
+      <div style="height:4px;background:linear-gradient(90deg,#c8635a,#dc9a5c,#e3cd7c,#93bd8e,#7fb0cf,#8a90c6,#ad88bd);"></div>
+      <div style="padding:32px 28px;">
+        <p style="margin:0 0 8px;color:#b5533c;font-size:12px;letter-spacing:0.18em;text-transform:uppercase;">Sent by Iris</p>
+        <h1 style="margin:0 0 18px;font-size:26px;font-weight:400;font-style:italic;line-height:1.2;">${heading}</h1>
+        <div style="font-size:16px;line-height:1.6;color:#1c2633;">${bodyHtml}</div>
+        ${
+          ctaUrl && ctaLabel
+            ? `<p style="margin:26px 0 0;"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#b5533c;color:#f4efe6;text-decoration:none;font-size:13px;letter-spacing:0.12em;text-transform:uppercase;">${escapeHtml(ctaLabel)}</a></p>`
+            : ''
+        }
+        <p style="margin:28px 0 0;padding-top:16px;border-top:1px solid rgba(28,38,51,0.12);font-size:13px;color:rgba(28,38,51,0.65);">${footer}</p>
+      </div>
+    </div>
+  </body>
+</html>`;
+}
+
+async function sendEmail({ to, subject, html, text }) {
+  const apiKey = (process.env.RESEND_API_KEY || '').trim();
+  if (!apiKey) {
+    return { sent: false, reason: 'not_configured' };
+  }
+
+  try {
+    const response = await fetch(RESEND_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: mailFrom(),
+        to: [to],
+        subject,
+        html,
+        text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      console.error(`[mailer] Resend hatası (${response.status}): ${detail}`);
+      return { sent: false, reason: 'provider_error', status: response.status };
+    }
+
+    return { sent: true };
+  } catch (err) {
+    console.error(`[mailer] E-posta gönderilemedi: ${err.message}`);
+    return { sent: false, reason: 'network_error' };
+  }
+}
+
+export function isMailConfigured() {
+  return isConfigured();
+}
+
+export async function sendMagicLinkEmail({ to, magicLink, lang = 'tr' }) {
+  const isEn = lang === 'en';
+  const subject = isEn ? 'Your sign-in link — Sent by Iris' : 'Giriş bağlantın — Sent by Iris';
+  const heading = isEn ? 'Step into the Writing Desk.' : 'Yazı Masasına hoş geldin.';
+  const bodyHtml = isEn
+    ? '<p>Click the button below to sign in to Sent by Iris. This link is single-use and expires in 15 minutes.</p>'
+    : '<p>Sent by Iris’e giriş yapmak için aşağıdaki düğmeye tıkla. Bu bağlantı tek kullanımlıktır ve 15 dakika geçerlidir.</p>';
+  const ctaLabel = isEn ? 'Sign in to Sent by Iris' : 'Sent by Iris’e giriş yap';
+  const footer = isEn
+    ? 'If you did not request this link, you can safely ignore this email.'
+    : 'Bu isteği sen yapmadıysan bu e-postayı görmezden gelebilirsin.';
+
+  const text = isEn
+    ? `Sign in to Sent by Iris (valid for 15 minutes):\n${magicLink}`
+    : `Sent by Iris giriş bağlantın (15 dakika geçerli):\n${magicLink}`;
+
+  return sendEmail({
+    to,
+    subject,
+    html: wrapHtml({ heading, bodyHtml, ctaUrl: magicLink, ctaLabel, footer }),
+    text,
+  });
+}
+
+export async function sendStampedEmail({ to, senderName, recipientName, recipientCity, code, note, lang = 'tr' }) {
+  // Demo hesaplara gerçek e-posta atma
+  if (!to || to.endsWith('.local')) return { sent: false, reason: 'demo_address' };
+
+  const isEn = lang === 'en';
+  const subject = isEn
+    ? `Your card ${code} has arrived!`
+    : `Kartın (${code}) ulaştı!`;
+  const heading = isEn ? 'Your card was postmarked.' : 'Kartın damgalandı.';
+  const safeNote = note ? `<blockquote style="margin:16px 0;padding:10px 14px;border-left:2px solid #b5533c;font-style:italic;">“${escapeHtml(note)}”</blockquote>` : '';
+  const bodyHtml = isEn
+    ? `<p>Hello ${escapeHtml(senderName || '')},</p><p><strong>${escapeHtml(recipientName)}</strong> (${escapeHtml(recipientCity)}) has just postmarked your card <strong>${escapeHtml(code)}</strong>. Your sending slot is now free and your address has entered the pool for the next messenger.</p>${safeNote}`
+    : `<p>Merhaba ${escapeHtml(senderName || '')},</p><p><strong>${escapeHtml(recipientName)}</strong> (${escapeHtml(recipientCity)}) gönderdiğin <strong>${escapeHtml(code)}</strong> kodlu kartı az önce damgaladı. Gönderim hakkın açıldı ve adresin sıradaki haberci için havuza girdi.</p>${safeNote}`;
+  const footer = isEn ? 'The slow road, Sent by Iris.' : 'Yavaş yol, Sent by Iris.';
+  const text = isEn
+    ? `Your card ${code} arrived at ${recipientName} (${recipientCity}).${note ? `\nNote: "${note}"` : ''}`
+    : `${code} kodlu kartın ${recipientName} (${recipientCity}) tarafından damgalandı.${note ? `\nNot: "${note}"` : ''}`;
+
+  return sendEmail({
+    to,
+    subject,
+    html: wrapHtml({ heading, bodyHtml, footer }),
+    text,
+  });
+}

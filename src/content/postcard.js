@@ -14,10 +14,12 @@ export const postcard = {
     doneStatus: 'Kartın damgalandı. Listeye katıldın.',
     formLabel: 'Bekleme listesi',
     stampLabel: 'Pul',
+    privacyUrl: '/aydinlatma.html',
     errors: {
       email: 'Geçerli bir e-posta yaz.',
       city: 'Şehrini yaz.',
       consent: 'Devam etmek için onay kutusunu işaretle.',
+      rateLimited: 'Çok fazla deneme oldu. Bir dakika sonra yeniden dene.',
       send: 'Gönderilemedi. Biraz sonra yeniden dene.',
       setup: 'Form henüz hazır değil. Biraz sonra yeniden dene.',
     },
@@ -36,15 +38,14 @@ export const postcard = {
     doneStatus: 'Your card is postmarked. You are on the list.',
     formLabel: 'Waitlist',
     stampLabel: 'Stamp',
+    privacyUrl: '/privacy.html',
     errors: {
       email: 'Enter a valid email.',
       city: 'Enter your city.',
       consent: 'Tick the box to continue.',
+      rateLimited: 'Too many attempts. Please try again in a minute.',
       send: 'Could not send. Try again in a moment.',
       setup: 'The form is not ready yet. Try again in a moment.',
     },
   },
 };
-
-// Aydınlatma metninin adresi.
-export const PRIVACY_URL = '/aydinlatma.html';

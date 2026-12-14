@@ -141,16 +141,6 @@ PAINTINGS.handsB = {
   ...HANDS,
 };
 
-// Düz fildişi zemin: davet sahnesi bunun üstüne boya ile açılır.
-PAINTINGS.ivory = {
-  solid: '#F4EFE6',
-  width: 2,
-  height: 2,
-  SKY_END: -1, // bölge yok: hiçbir şey kıpırdamaz
-  SEA_END: -1,
-  PROTECT: [],
-};
-
 PAINTINGS.invitation = {
   src: '/assets/06-invitation.jpg',
   width: 2720,

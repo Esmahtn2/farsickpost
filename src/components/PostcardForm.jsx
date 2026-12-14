@@ -1,9 +1,10 @@
 import { useId, useMemo, useState } from 'react';
-import { postcard, PRIVACY_URL } from '../content/postcard.js';
+import { postcard } from '../content/postcard.js';
 import '../styles/postcard.css';
 
-// Gönderim adresi: .env içinde VITE_FORM_ENDPOINT (ör. bir Formspree adresi).
-const ENDPOINT = import.meta.env.VITE_FORM_ENDPOINT;
+// Gönderim adresi: statik barındırmada VITE_FORM_ENDPOINT (ör. Formspree),
+// tanımlı değilse yerleşik Express sunucusunun /api/waitlist uç noktası.
+const ENDPOINT = (import.meta.env.VITE_FORM_ENDPOINT || '/api/waitlist').trim();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /** Dairesel posta damgası: çevresinde "SENT BY IRIS", ortasında günün tarihi. */
@@ -61,8 +62,10 @@ export default function PostcardForm({ lang, disabled = false }) {
 
   const validate = () => {
     const found = {};
-    if (!EMAIL_PATTERN.test(values.email.trim())) found.email = 'email';
-    if (!values.city.trim()) found.city = 'city';
+    const email = values.email.trim();
+    const city = values.city.trim();
+    if (email.length > 254 || !EMAIL_PATTERN.test(email)) found.email = 'email';
+    if (city.length < 2 || city.length > 100) found.city = 'city';
     if (!values.consent) found.consent = 'consent';
     return found;
   };
@@ -85,20 +88,12 @@ export default function PostcardForm({ lang, disabled = false }) {
       return;
     }
 
-    const payload = { email: values.email.trim(), city: values.city.trim(), lang, consent: true };
-
-    if (!ENDPOINT) {
-      if (import.meta.env.DEV) {
-        // Geliştirme: uç nokta yokken akış denenebilsin.
-        console.info('[PostcardForm] VITE_FORM_ENDPOINT tanımlı değil; gönderilmedi:', payload);
-        setStatus('sent');
-      } else {
-        // Yayında sahte başarı gösterme: kayıt alınmadı.
-        console.error('[PostcardForm] VITE_FORM_ENDPOINT tanımlı değil.');
-        setErrors({ form: 'setup' });
-      }
-      return;
-    }
+    const payload = {
+      email: values.email.trim(),
+      city: values.city.trim(),
+      lang,
+      consent: true,
+    };
 
     setStatus('sending');
     try {
@@ -107,8 +102,23 @@ export default function PostcardForm({ lang, disabled = false }) {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setStatus('sent');
+      if (response.ok) {
+        setStatus('sent');
+        return;
+      }
+
+      const data = await response.json().catch(() => ({}));
+      const code = data?.error;
+      if (code === 'email' || code === 'city' || code === 'consent') {
+        setErrors({ [code]: code });
+      } else if (response.status === 429 || code === 'rate_limited') {
+        setErrors({ form: 'rateLimited' });
+      } else if (response.status === 503 || code === 'not_configured') {
+        setErrors({ form: 'setup' });
+      } else {
+        setErrors({ form: 'send' });
+      }
+      setStatus('idle');
     } catch (error) {
       console.error('[PostcardForm] gönderilemedi:', error);
       setErrors({ form: 'send' });
@@ -171,6 +181,7 @@ export default function PostcardForm({ lang, disabled = false }) {
             autoComplete="email"
             autoCapitalize="none"
             spellCheck="false"
+            maxLength={254}
             required
             disabled={locked}
             value={values.email}
@@ -188,6 +199,7 @@ export default function PostcardForm({ lang, disabled = false }) {
             name="city"
             type="text"
             autoComplete="address-level2"
+            maxLength={100}
             required
             disabled={locked}
             value={values.city}
@@ -226,7 +238,7 @@ export default function PostcardForm({ lang, disabled = false }) {
           />
           <label htmlFor={`${uid}-consent`}>
             {t.consentBefore}
-            <a href={PRIVACY_URL} target="_blank" rel="noopener">
+            <a href={t.privacyUrl} target="_blank" rel="noopener">
               {t.consentLink}
             </a>
             {t.consentAfter}
