@@ -1,0 +1,152 @@
+/* ---------- Davet sahnesi (son sahne) ---------- */
+
+.invitation {
+  --invitation-height: 350vh;
+  position: relative;
+  z-index: 3;
+  height: var(--invitation-height);
+  margin-top: -100vh; /* eller sahnesinin son ekranıyla üst üste biner */
+}
+
+/* #join: formun kullanılabilir olduğu kaydırma konumu (ilerleme ≈ %88) */
+.invitation__anchor {
+  position: absolute;
+  top: calc((var(--invitation-height) - 100vh) * 0.88);
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.invitation__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.invitation__view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Yedek düzen: eller tablosunun son karesi (yeri ve ölçeği JS'ten gelir) */
+.invitation__backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(#868681, #af937a);
+}
+
+.invitation__before {
+  position: absolute;
+  display: block;
+}
+
+/* Yedek düzen: tablo <img> */
+.invitation__painting {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.invitation__frame {
+  position: absolute;
+  will-change: transform;
+}
+
+.invitation__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Kart ortadayken tablo kararır (oranı TIMING.dim). */
+.invitation__dim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background: #141923;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Kartpostal formu: sahnenin ortasında (ortalamayı GSAP yapar). */
+.invitation__card {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  will-change: transform;
+}
+
+/* 6. dörtlük: pencerenin içindeki gökte, sol-orta */
+.invitation .verse--window {
+  top: 37%;
+  left: 17vw;
+  max-width: min(42rem, 48vw);
+}
+
+/* Sağ altta kart ve zarf var: etiket sol alta gelir. */
+.invitation .museum-label--left {
+  right: auto;
+  left: 3.5vw;
+}
+
+/* ---------- Mobil ---------- */
+
+@media (max-width: 767px) {
+  .invitation {
+    --invitation-height: 280vh;
+  }
+
+  .invitation .verse--window {
+    top: 14vh;
+    bottom: auto;
+    left: 50%;
+    max-width: none;
+  }
+
+  .invitation .museum-label--left {
+    left: 50%;
+  }
+}
+
+/* ---------- Azaltılmış hareket: pin ve animasyon yok, düz akış ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .invitation {
+    height: auto;
+    margin-top: 0;
+  }
+
+  .invitation__backdrop {
+    display: none;
+  }
+
+  .invitation__anchor {
+    top: 100vh; /* form tablonun hemen altında başlar */
+  }
+
+  .invitation__stage {
+    position: relative;
+    height: auto;
+    background: var(--ivory);
+  }
+
+  .invitation__view {
+    position: relative;
+    height: 100vh;
+  }
+
+  .invitation__dim {
+    display: none;
+  }
+
+  .invitation__card {
+    position: static;
+    width: fit-content;
+    margin: 4rem auto;
+  }
+}
