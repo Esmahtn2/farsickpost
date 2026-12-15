@@ -1,5 +1,6 @@
 import { appCopy } from '../content/appCopy.js';
 import '../styles/app.css';
+import '../styles/atlas.css';
 
 const LANGS = ['tr', 'en'];
 
@@ -48,6 +49,7 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
             <>
               {link('/desk', t.nav.desk)}
               {link('/stamp', t.nav.stamp)}
+              {link('/atlas', t.nav.atlas)}
               {link('/ledger', t.nav.ledger)}
             </>
           ) : (

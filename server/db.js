@@ -45,6 +45,7 @@ function migrate(db) {
       tastes TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'resting')),
       match_scope TEXT NOT NULL DEFAULT 'any' CHECK (match_scope IN ('domestic', 'any')),
+      salon_public INTEGER NOT NULL DEFAULT 1,
       receive_credits INTEGER NOT NULL DEFAULT 0,
       is_demo INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -90,12 +91,22 @@ function migrate(db) {
     CREATE INDEX IF NOT EXISTS idx_cards_sender_status ON cards(sender_id, status);
     CREATE INDEX IF NOT EXISTS idx_cards_recipient_status ON cards(recipient_id, status);
     CREATE INDEX IF NOT EXISTS idx_cards_pair ON cards(sender_id, recipient_id);
+
+    CREATE TABLE IF NOT EXISTS card_favorites (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, card_id)
+    );
   `);
 
-  // Eski veritabanı varsa password_hash sütununu güvenle ekle.
+  // Eski veritabanı varsa eksik sütunları güvenle ekle.
   const cols = db.prepare('PRAGMA table_info(users)').all();
   if (!cols.some((col) => col.name === 'password_hash')) {
     db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
+  }
+  if (!cols.some((col) => col.name === 'salon_public')) {
+    db.exec('ALTER TABLE users ADD COLUMN salon_public INTEGER NOT NULL DEFAULT 1');
   }
 }
 

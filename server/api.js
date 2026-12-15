@@ -22,6 +22,7 @@ import {
 } from './matching.js';
 import { isMailConfigured, sendStampedEmail } from './mailer.js';
 import { pickPrompt } from './prompts.js';
+import { computeStamps, distanceKm, resolveCityCoords } from './atlas.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CONTROL_RE = /[\u0000-\u001f\u007f]/;
@@ -105,9 +106,138 @@ function serializeUser(db, user) {
     tastes: user.tastes,
     status: user.status,
     matchScope: user.match_scope,
+    salonPublic: Boolean(user.salon_public),
     receiveCredits: user.receive_credits,
     profileReady: isProfileReady(db, user),
     address,
+  };
+}
+
+/** Kullanıcının Boya Atlası rotalarını, kilometrelerini ve Pul Defterini hesaplar. */
+function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } = {}) {
+  const homeCoords = resolveCityCoords(user.city || 'İstanbul', user.country || 'TR');
+  const home = {
+    city: user.city || 'İstanbul',
+    country: user.country || 'TR',
+    ...homeCoords,
+  };
+
+  const favIds = new Set(
+    viewerId
+      ? db
+          .prepare('SELECT card_id FROM card_favorites WHERE user_id = ?')
+          .all(viewerId)
+          .map((r) => r.card_id)
+      : [],
+  );
+
+  const statusFilter = includeTraveling ? "('stamped', 'traveling')" : "('stamped')";
+  const rows = db
+    .prepare(
+      `SELECT c.*,
+              s.display_name AS sender_name, s.city AS sender_city, s.country AS sender_country,
+              r.display_name AS recipient_name, r.city AS recipient_city, r.country AS recipient_country
+       FROM cards c
+       INNER JOIN users s ON s.id = c.sender_id
+       INNER JOIN users r ON r.id = c.recipient_id
+       WHERE (c.sender_id = ? OR c.recipient_id = ?)
+         AND c.status IN ${statusFilter}
+       ORDER BY COALESCE(c.stamped_at, c.sent_at) DESC`,
+    )
+    .all(user.id, user.id);
+
+  const citiesSet = new Set();
+  const trCitiesSet = new Set();
+  const countriesSet = new Set();
+  let totalKm = 0;
+  let totalDays = 0;
+  let stampedCount = 0;
+  let sentStamped = 0;
+  let receivedStamped = 0;
+  let traveling = 0;
+  let internationalCount = 0;
+  let notesOrPhotosCount = 0;
+
+  const routes = rows.map((row) => {
+    const isSent = row.sender_id === user.id;
+    const fromCoords = resolveCityCoords(row.sender_city, row.sender_country);
+    const toCoords = resolveCityCoords(row.recipient_city, row.recipient_country);
+    const km = distanceKm(fromCoords, toCoords);
+    const days =
+      row.status === 'stamped'
+        ? daysBetween(row.sent_at, row.stamped_at || undefined)
+        : daysBetween(row.sent_at);
+
+    if (row.status === 'stamped') {
+      stampedCount += 1;
+      totalKm += km;
+      totalDays += days;
+      if (isSent) sentStamped += 1;
+      else receivedStamped += 1;
+
+      const peerCity = isSent ? row.recipient_city : row.sender_city;
+      const peerCountry = (isSent ? row.recipient_country : row.sender_country || '').toUpperCase();
+      if (peerCity) citiesSet.add(`${peerCity.toLowerCase()}|${peerCountry}`);
+      if (peerCountry) countriesSet.add(peerCountry);
+      if (peerCountry === 'TR' && peerCity) trCitiesSet.add(peerCity.toLowerCase());
+      if ((row.sender_country || '').toUpperCase() !== (row.recipient_country || '').toUpperCase()) {
+        internationalCount += 1;
+      }
+      if ((row.thank_you_note && row.thank_you_note.trim()) || row.photo_path) {
+        notesOrPhotosCount += 1;
+      }
+    } else if (row.status === 'traveling') {
+      traveling += 1;
+    }
+
+    return {
+      id: row.id,
+      code: row.code,
+      direction: isSent ? 'sent' : 'received',
+      status: row.status,
+      peerName: isSent ? row.recipient_name : row.sender_name,
+      from: {
+        city: row.sender_city || '—',
+        country: row.sender_country || 'TR',
+        ...fromCoords,
+      },
+      to: {
+        city: row.recipient_city || '—',
+        country: row.recipient_country || 'TR',
+        ...toCoords,
+      },
+      distanceKm: km,
+      travelDays: days,
+      sentAt: row.sent_at,
+      stampedAt: row.stamped_at,
+      thankYouNote: row.thank_you_note,
+      photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+      isFavorite: favIds.has(row.id),
+    };
+  });
+
+  const stamps = computeStamps({
+    completedCount: stampedCount,
+    totalKm,
+    uniqueCities: citiesSet.size,
+    internationalCount,
+    trCitiesCount: trCitiesSet.size,
+    notesOrPhotosCount,
+  });
+
+  return {
+    home,
+    totals: {
+      totalKm,
+      avgDays: stampedCount > 0 ? Math.round((totalDays / stampedCount) * 10) / 10 : 0,
+      uniqueCities: citiesSet.size,
+      uniqueCountries: countriesSet.size,
+      sentStamped,
+      receivedStamped,
+      traveling,
+    },
+    routes,
+    stamps,
   };
 }
 
@@ -290,6 +420,7 @@ export function createAppRouter() {
     const tastes = cleanText(body.tastes, 400);
     const status = body.status === 'resting' ? 'resting' : 'active';
     const matchScope = body.matchScope === 'domestic' ? 'domestic' : 'any';
+    const salonPublic = body.salonPublic === false ? 0 : 1;
 
     if (displayName.length < 2) return res.status(400).json({ error: 'displayName' });
     if (city.length < 2) return res.status(400).json({ error: 'city' });
@@ -313,9 +444,20 @@ export function createAppRouter() {
       db.prepare(`
         UPDATE users
         SET display_name = ?, city = ?, country = ?, languages = ?,
-            bio = ?, tastes = ?, status = ?, match_scope = ?
+            bio = ?, tastes = ?, status = ?, match_scope = ?, salon_public = ?
         WHERE id = ?
-      `).run(displayName, city, country, languages, bio, tastes, status, matchScope, req.user.id);
+      `).run(
+        displayName,
+        city,
+        country,
+        languages,
+        bio,
+        tastes,
+        status,
+        matchScope,
+        salonPublic,
+        req.user.id,
+      );
 
       const encrypted = encryptAddress(cleanAddr);
       db.prepare(`
@@ -457,10 +599,18 @@ export function createAppRouter() {
     return res.json(result);
   });
 
-  /* -------------------- Mektup Defteri (Ledger) -------------------- */
+  /* -------------------- Mektup Defteri (Ledger) & Favoriler -------------------- */
 
   router.get('/ledger', requireAuth, (req, res) => {
     reconcileExpired(db);
+
+    const favIds = new Set(
+      db
+        .prepare('SELECT card_id FROM card_favorites WHERE user_id = ?')
+        .all(req.user.id)
+        .map((r) => r.card_id),
+    );
+    const homeCoords = resolveCityCoords(req.user.city || 'İstanbul', req.user.country || 'TR');
 
     const received = db
       .prepare(
@@ -478,11 +628,13 @@ export function createAppRouter() {
         peerName: row.peer_name,
         peerCity: row.peer_city,
         peerCountry: row.peer_country,
+        distanceKm: distanceKm(resolveCityCoords(row.peer_city, row.peer_country), homeCoords),
         sentAt: row.sent_at,
         stampedAt: row.stamped_at,
         travelDays: daysBetween(row.sent_at, row.stamped_at || undefined),
         thankYouNote: row.thank_you_note,
         photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+        isFavorite: favIds.has(row.id),
       }));
 
     const sent = db
@@ -502,14 +654,107 @@ export function createAppRouter() {
         peerName: row.peer_name,
         peerCity: row.peer_city,
         peerCountry: row.peer_country,
+        distanceKm: distanceKm(homeCoords, resolveCityCoords(row.peer_city, row.peer_country)),
         sentAt: row.sent_at,
         stampedAt: row.stamped_at,
         travelDays: row.stamped_at ? daysBetween(row.sent_at, row.stamped_at) : daysBetween(row.sent_at),
         thankYouNote: row.thank_you_note,
         photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+        isFavorite: favIds.has(row.id),
       }));
 
     return res.json({ received, sent });
+  });
+
+  router.post('/cards/:id/favorite', requireAuth, (req, res) => {
+    const cardId = Number(req.params.id);
+    if (!Number.isInteger(cardId) || cardId <= 0) {
+      return res.status(400).json({ error: 'invalid_id' });
+    }
+
+    const card = db
+      .prepare(
+        `SELECT c.id, c.sender_id, c.recipient_id, c.status,
+                s.salon_public AS sender_public, r.salon_public AS recipient_public
+         FROM cards c
+         INNER JOIN users s ON s.id = c.sender_id
+         INNER JOIN users r ON r.id = c.recipient_id
+         WHERE c.id = ?`,
+      )
+      .get(cardId);
+
+    if (!card) return res.status(404).json({ error: 'not_found' });
+    const isOwner = card.sender_id === req.user.id || card.recipient_id === req.user.id;
+    const isPublicStamped =
+      card.status === 'stamped' && (card.sender_public === 1 || card.recipient_public === 1);
+    if (!isOwner && !isPublicStamped) {
+      return res.status(403).json({ error: 'forbidden' });
+    }
+
+    const existing = db
+      .prepare('SELECT 1 FROM card_favorites WHERE user_id = ? AND card_id = ?')
+      .get(req.user.id, cardId);
+
+    if (existing) {
+      db.prepare('DELETE FROM card_favorites WHERE user_id = ? AND card_id = ?').run(
+        req.user.id,
+        cardId,
+      );
+      return res.json({ ok: true, isFavorite: false });
+    }
+
+    db.prepare('INSERT INTO card_favorites (user_id, card_id) VALUES (?, ?)').run(
+      req.user.id,
+      cardId,
+    );
+    return res.json({ ok: true, isFavorite: true });
+  });
+
+  /* -------------------- Boya Atlası & Pul Defteri -------------------- */
+
+  router.get('/atlas', requireAuth, (req, res) => {
+    reconcileExpired(db);
+    return res.json(
+      buildAtlasData(db, req.user, { includeTraveling: true, viewerId: req.user.id }),
+    );
+  });
+
+  /* -------------------- Kamuya Açık Sergi Duvarı (/@handle) -------------------- */
+
+  router.get('/salon/:handle', (req, res) => {
+    reconcileExpired(db);
+    const handle = String(req.params.handle || '')
+      .trim()
+      .toLowerCase();
+    if (!handle) return res.status(404).json({ error: 'not_found' });
+
+    const owner = db.prepare('SELECT * FROM users WHERE handle = ?').get(handle);
+    if (!owner) return res.status(404).json({ error: 'not_found' });
+
+    const isSelf = req.user?.id === owner.id;
+    if (!owner.salon_public && !isSelf) {
+      return res.status(403).json({ error: 'private_salon' });
+    }
+
+    const atlas = buildAtlasData(db, owner, {
+      includeTraveling: false,
+      viewerId: req.user?.id || null,
+    });
+
+    // Kamuya açık sergide e-posta ve fiziksel adres ASLA dönülmez.
+    return res.json({
+      profile: {
+        handle: owner.handle,
+        displayName: owner.display_name || owner.handle,
+        city: owner.city,
+        country: owner.country,
+        languages: owner.languages,
+        bio: owner.bio,
+        tastes: owner.tastes,
+        status: owner.status,
+      },
+      ...atlas,
+    });
   });
 
   /* -------------------- Geliştirme Yardımcısı: Örnek Gelen Kart -------------------- */

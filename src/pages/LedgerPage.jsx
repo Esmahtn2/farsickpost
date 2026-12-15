@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
 
-export default function LedgerPage({ lang, user, onUserUpdated }) {
+export default function LedgerPage({ lang, user, onUserUpdated, onNavigate }) {
   const t = appCopy[lang].ledger;
   const isWelcome = new URLSearchParams(window.location.search).get('welcome') === '1';
+  const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
 
   const [form, setForm] = useState(() => ({
     displayName: user.displayName || '',
@@ -15,6 +16,7 @@ export default function LedgerPage({ lang, user, onUserUpdated }) {
     tastes: user.tastes || '',
     status: user.status || 'active',
     matchScope: user.matchScope || 'any',
+    salonPublic: user.salonPublic !== false,
     address: {
       recipientName: user.address?.recipientName || '',
       line1: user.address?.line1 || '',
@@ -26,12 +28,23 @@ export default function LedgerPage({ lang, user, onUserUpdated }) {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [ledger, setLedger] = useState({ received: [], sent: [] });
+  const [tab, setTab] = useState('received'); // 'received' | 'sent' | 'favorites'
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     apiRequest('/api/ledger').then((res) => {
       if (res.ok) setLedger(res.data);
     });
   }, []);
+
+  const favorites = useMemo(() => {
+    const seen = new Set();
+    return [...ledger.received, ...ledger.sent].filter((card) => {
+      if (!card.isFavorite || seen.has(card.id)) return false;
+      seen.add(card.id);
+      return true;
+    });
+  }, [ledger]);
 
   const setField = (key) => (e) => {
     setForm((curr) => ({ ...curr, [key]: e.target.value }));
@@ -68,6 +81,33 @@ export default function LedgerPage({ lang, user, onUserUpdated }) {
       setFeedback({ type: 'error', text: t.saveError });
     }
   };
+
+  const toggleFavorite = async (cardId) => {
+    const res = await apiRequest(`/api/cards/${cardId}/favorite`, { method: 'POST' });
+    if (!res.ok) return;
+    const nextFav = Boolean(res.data.isFavorite);
+    setLedger((curr) => ({
+      received: curr.received.map((c) => (c.id === cardId ? { ...c, isFavorite: nextFav } : c)),
+      sent: curr.sent.map((c) => (c.id === cardId ? { ...c, isFavorite: nextFav } : c)),
+    }));
+  };
+
+  const salonPath = `/@${user.handle}`;
+  const salonUrl = `${window.location.origin}${salonPath}`;
+
+  const copySalonUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(salonUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      /* pano izni kapalı */
+    }
+  };
+
+  const activeCards = tab === 'received' ? ledger.received : tab === 'sent' ? ledger.sent : favorites;
+  const emptyText =
+    tab === 'received' ? t.emptyReceived : tab === 'sent' ? t.emptySent : t.emptyFavorites;
 
   return (
     <section>
@@ -140,6 +180,36 @@ export default function LedgerPage({ lang, user, onUserUpdated }) {
                 </select>
               </div>
             </div>
+
+            <div className="iris-field">
+              <label htmlFor="l-salon">{t.salonLabel}</label>
+              <select
+                id="l-salon"
+                value={form.salonPublic ? 'public' : 'private'}
+                onChange={(e) =>
+                  setForm((curr) => ({ ...curr, salonPublic: e.target.value === 'public' }))
+                }
+              >
+                <option value="public">{t.salonPublicOpt}</option>
+                <option value="private">{t.salonPrivateOpt}</option>
+              </select>
+            </div>
+
+            <div className="salon-share-bar">
+              <code>{salonPath}</code>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <button type="button" className="iris-ghost-btn" onClick={copySalonUrl}>
+                  {copiedLink ? t.salonCopied : t.salonCopyBtn}
+                </button>
+                <button
+                  type="button"
+                  className="iris-ghost-btn"
+                  onClick={() => onNavigate(salonPath)}
+                >
+                  {t.salonViewBtn}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -199,50 +269,64 @@ export default function LedgerPage({ lang, user, onUserUpdated }) {
       </form>
 
       <div style={{ marginTop: '3rem' }}>
-        <h2 className="iris-title" style={{ fontSize: '1.75rem' }}>
-          {t.galleryReceived} ({ledger.received.length})
-        </h2>
-        {ledger.received.length === 0 ? (
-          <p className="iris-hint" style={{ marginTop: '0.5rem' }}>
-            {t.emptyReceived}
-          </p>
-        ) : (
-          <div className="salon-grid">
-            {ledger.received.map((card, i) => (
-              <figure className="salon-item" key={card.id} style={{ margin: 0 }}>
-                {card.photoUrl && <img className="salon-item__img" src={card.photoUrl} alt={card.code} />}
-                <p className="salon-item__fig">
-                  Fig. {String(ledger.received.length - i).padStart(2, '0')} · {card.code} · {t.daysMeta(card.travelDays)}
-                </p>
-                <p className="salon-item__peer">
-                  {card.peerName} — {card.peerCity}, {card.peerCountry}
-                </p>
-                {card.thankYouNote && <p className="salon-item__note">“{card.thankYouNote}”</p>}
-              </figure>
-            ))}
-          </div>
-        )}
-      </div>
+        <div className="atlas-pills" role="tablist" style={{ marginBottom: '1rem' }}>
+          <button
+            type="button"
+            role="tab"
+            className={tab === 'received' ? 'atlas-pill is-active' : 'atlas-pill'}
+            aria-selected={tab === 'received'}
+            onClick={() => setTab('received')}
+          >
+            {t.galleryReceived} ({ledger.received.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={tab === 'sent' ? 'atlas-pill is-active' : 'atlas-pill'}
+            aria-selected={tab === 'sent'}
+            onClick={() => setTab('sent')}
+          >
+            {t.gallerySent} ({ledger.sent.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={tab === 'favorites' ? 'atlas-pill is-active' : 'atlas-pill'}
+            aria-selected={tab === 'favorites'}
+            onClick={() => setTab('favorites')}
+          >
+            ★ {t.galleryFavorites} ({favorites.length})
+          </button>
+        </div>
 
-      <div style={{ marginTop: '2.5rem' }}>
-        <h2 className="iris-title" style={{ fontSize: '1.75rem' }}>
-          {t.gallerySent} ({ledger.sent.length})
-        </h2>
-        {ledger.sent.length === 0 ? (
+        {activeCards.length === 0 ? (
           <p className="iris-hint" style={{ marginTop: '0.5rem' }}>
-            {t.emptySent}
+            {emptyText}
           </p>
         ) : (
           <div className="salon-grid">
-            {ledger.sent.map((card, i) => (
-              <figure className="salon-item" key={card.id} style={{ margin: 0 }}>
+            {activeCards.map((card, i) => (
+              <figure className="salon-item" key={`${card.direction}-${card.id}`} style={{ margin: 0 }}>
                 {card.photoUrl && <img className="salon-item__img" src={card.photoUrl} alt={card.code} />}
-                <p className="salon-item__fig">
-                  Fig. {String(ledger.sent.length - i).padStart(2, '0')} · {card.code} ·{' '}
-                  {card.status === 'expired' ? t.expiredTag : t.daysMeta(card.travelDays)}
-                </p>
+                <div className="salon-item__top">
+                  <p className="salon-item__fig">
+                    Fig. {String(activeCards.length - i).padStart(2, '0')} · {card.code} ·{' '}
+                    {card.status === 'expired' ? t.expiredTag : t.daysMeta(card.travelDays)}
+                    {card.distanceKm ? ` · ${card.distanceKm.toLocaleString(locale)} km` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    className={card.isFavorite ? 'fav-btn is-fav' : 'fav-btn'}
+                    aria-pressed={card.isFavorite}
+                    aria-label={t.galleryFavorites}
+                    onClick={() => toggleFavorite(card.id)}
+                  >
+                    {card.isFavorite ? '★' : '☆'}
+                  </button>
+                </div>
                 <p className="salon-item__peer">
-                  → {card.peerName} ({card.peerCity}, {card.peerCountry})
+                  {card.direction === 'sent' ? '→ ' : ''}
+                  {card.peerName} — {card.peerCity}, {card.peerCountry}
                 </p>
                 {card.thankYouNote && <p className="salon-item__note">“{card.thankYouNote}”</p>}
               </figure>

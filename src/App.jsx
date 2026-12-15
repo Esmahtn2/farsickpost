@@ -11,7 +11,9 @@ import AppShell from './components/AppShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DeskPage from './pages/DeskPage.jsx';
 import StampPage from './pages/StampPage.jsx';
+import AtlasPage from './pages/AtlasPage.jsx';
 import LedgerPage from './pages/LedgerPage.jsx';
+import SalonPage from './pages/SalonPage.jsx';
 import { useLenis } from './hooks/useLenis.js';
 import { ui, verses } from './content/verses.js';
 import { appCopy } from './content/appCopy.js';
@@ -20,7 +22,12 @@ import { apiRequest } from './lib/api.js';
 
 const LANG_KEY = 'sentbyiris.lang';
 const LANGS = ['tr', 'en'];
-const APP_ROUTES = new Set(['/login', '/desk', '/stamp', '/ledger']);
+const APP_ROUTES = new Set(['/login', '/desk', '/stamp', '/atlas', '/ledger']);
+
+function salonHandleOf(pathname) {
+  const match = pathname.match(/^\/@([a-zA-Z0-9_-]{2,40})\/?$/);
+  return match ? match[1].toLowerCase() : null;
+}
 
 function initialLang() {
   try {
@@ -121,7 +128,8 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const isAppRoute = APP_ROUTES.has(path);
+  const salonHandle = salonHandleOf(path);
+  const isAppRoute = APP_ROUTES.has(path) || Boolean(salonHandle);
 
   useEffect(() => {
     if (!isAppRoute) return;
@@ -165,18 +173,23 @@ export default function App() {
   }
 
   let content = null;
-  if (!auth.loaded) {
+  if (salonHandle) {
+    content = <SalonPage handle={salonHandle} lang={lang} onNavigate={navigate} />;
+  } else if (!auth.loaded) {
     content = <p className="iris-lead">…</p>;
   } else if (!auth.user) {
     content = <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} />;
   } else if (path === '/stamp') {
     content = <StampPage lang={lang} devMode={auth.devMode} />;
+  } else if (path === '/atlas') {
+    content = <AtlasPage lang={lang} />;
   } else if (path === '/ledger') {
     content = (
       <LedgerPage
         lang={lang}
         user={auth.user}
         onUserUpdated={(user) => setAuth((curr) => ({ ...curr, user }))}
+        onNavigate={navigate}
       />
     );
   } else {
