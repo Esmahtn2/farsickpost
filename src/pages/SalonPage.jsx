@@ -1,3 +1,5 @@
+import CardFace from '../components/CardFace.jsx';
+import '../styles/room.css';
 import { useEffect, useState } from 'react';
 import PainterlyAtlas from '../components/PainterlyAtlas.jsx';
 import StampBook from '../components/StampBook.jsx';
@@ -101,7 +103,7 @@ export default function SalonPage({ handle, lang, onNavigate }) {
           <h2 className="iris-title" style={{ fontSize: '1.65rem' }}>
             {t.stampsHeading}
           </h2>
-          <StampBook stamps={stamps} copy={atlasCopy} compact />
+          <StampBook stamps={stamps} copy={atlasCopy} compact locale={lang === 'tr' ? 'tr-TR' : 'en-US'} />
         </div>
       )}
 
@@ -117,15 +119,15 @@ export default function SalonPage({ handle, lang, onNavigate }) {
           <div className="salon-grid">
             {routes.map((card, i) => (
               <figure className="salon-item" key={card.id} style={{ margin: 0 }}>
-                {card.photoUrl && (
-                  <img className="salon-item__img" src={card.photoUrl} alt={card.code} />
-                )}
+                <CardFace code={card.code} photoUrl={card.photoUrl} alt={card.code} />
                 <p className="salon-item__fig">
                   Fig. {String(routes.length - i).padStart(2, '0')} · {card.code} ·{' '}
                   {ledgerCopy.daysMeta(card.travelDays)} · {card.distanceKm.toLocaleString(locale)} km
                 </p>
                 <p className="salon-item__peer">
-                  {card.from.city} → {card.to.city}
+                  {card.from.city && card.to.city
+                    ? `${card.from.city} → ${card.to.city}`
+                    : card.from.city || card.to.city}
                 </p>
                 {card.thankYouNote && <p className="salon-item__note">“{card.thankYouNote}”</p>}
               </figure>

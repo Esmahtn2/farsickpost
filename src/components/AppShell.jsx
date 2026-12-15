@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import '../styles/app.css';
 import '../styles/atlas.css';
@@ -5,14 +6,50 @@ import '../styles/atlas.css';
 const LANGS = ['tr', 'en'];
 
 /**
- * Uygulama sayfalarının ortak kâğıt çerçevesi: üst gökkuşağı şeridi,
- * sanatsal gezinme çubuğu (Yazı Masası / Damgala / Defter) ve dil seçici.
+ * Uygulama sayfalarının ortak çerçevesi: odanın üstüne oturan koyu, saydam
+ * gezinme çubuğu (Gönder / Damgala / Kartlarım / Mektup / Sergi / Profil;
+ * Mektup yalnızca bölümü açanlara) ve dil seçici. Telefonda tek satırdır;
+ * bağlantılar "Menü" düğmesiyle açılan panelde durur.
  */
 export default function AppShell({ lang, onLang, path, onNavigate, user, onLogout, children }) {
   const t = appCopy[lang];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuId = useId();
+  const toggleRef = useRef(null);
+  const headerRef = useRef(null);
 
-  const link = (to, label) => {
-    const active = path === to;
+  // Sayfa değişince panel kapanır.
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [path]);
+
+  // Escape kapatır (odak düğmeye döner); panelin dışına tıklamak da kapatır.
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    const onPointer = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) setMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [menuOpen]);
+
+  const go = (to) => {
+    setMenuOpen(false);
+    onNavigate(to);
+  };
+
+  const link = (to, label, aliases = []) => {
+    const active = path === to || aliases.includes(path);
     return (
       <a
         href={to}
@@ -20,7 +57,7 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
         aria-current={active ? 'page' : undefined}
         onClick={(e) => {
           e.preventDefault();
-          onNavigate(to);
+          go(to);
         }}
       >
         {label}
@@ -30,57 +67,80 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
 
   return (
     <div className="iris-app">
-      <div className="iris-app__rainbow" aria-hidden="true" />
-      <header className="iris-header">
-        <a
-          href="/"
-          className="iris-brand"
-          lang="en"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate('/');
-          }}
-        >
-          {t.brand}
-        </a>
+      <header className="iris-header" ref={headerRef}>
+        <div className="iris-header__bar">
+          <a
+            href="/"
+            className="iris-brand"
+            lang="en"
+            onClick={(e) => {
+              e.preventDefault();
+              go('/');
+            }}
+          >
+            {t.brand}
+          </a>
 
-        <nav className="iris-nav" aria-label="Sent by Iris">
-          {user ? (
-            <>
-              {link('/desk', t.nav.desk)}
-              {link('/stamp', t.nav.stamp)}
-              {link('/atlas', t.nav.atlas)}
-              {link('/ledger', t.nav.ledger)}
-            </>
-          ) : (
-            <>
-              {link('/', t.nav.story)}
-              {link('/login', t.nav.signIn)}
-            </>
-          )}
-        </nav>
+          <button
+            ref={toggleRef}
+            type="button"
+            className="iris-menu-toggle"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {t.nav.menu}
+          </button>
 
-        <div className="iris-header__actions">
-          <div className="iris-lang" role="group" aria-label={lang === 'tr' ? 'Dil' : 'Language'}>
-            {LANGS.map((code) => (
-              <button
-                key={code}
-                type="button"
-                className="iris-lang__btn"
-                lang="en"
-                aria-pressed={lang === code}
-                onClick={() => onLang(code)}
-              >
-                {code.toUpperCase()}
-              </button>
-            ))}
+          <div id={menuId} className={menuOpen ? 'iris-header__menu is-open' : 'iris-header__menu'}>
+            <nav className="iris-nav" aria-label="Sent by Iris">
+              {user ? (
+                <>
+                  {link('/desk', t.nav.send)}
+                  {link('/stamp', t.nav.stamp)}
+                  {link('/cards', t.nav.cards, ['/atlas', '/album'])}
+                  {user.penpalOpen && link('/penpals', t.nav.penpals)}
+                  {link('/gallery', t.nav.gallery)}
+                  {link('/profile', t.nav.profile, ['/settings', '/ledger'])}
+                </>
+              ) : (
+                <>
+                  {link('/', t.nav.story)}
+                  {link('/gallery', t.nav.gallery)}
+                  {link('/login', t.nav.signIn)}
+                </>
+              )}
+            </nav>
+
+            <div className="iris-header__actions">
+              <div className="iris-lang" role="group" aria-label={lang === 'tr' ? 'Dil' : 'Language'}>
+                {LANGS.map((code, i) => (
+                  <span key={code} className="iris-lang__item">
+                    {i > 0 && (
+                      <span className="iris-lang__sep" aria-hidden="true">
+                        /
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="iris-lang__btn"
+                      lang="en"
+                      aria-pressed={lang === code}
+                      onClick={() => onLang(code)}
+                    >
+                      {code.toUpperCase()}
+                    </button>
+                  </span>
+                ))}
+              </div>
+
+              {user && (
+                <button type="button" className="iris-signout" onClick={onLogout}>
+                  {t.nav.signOut}
+                </button>
+              )}
+            </div>
           </div>
-
-          {user && (
-            <button type="button" className="iris-ghost-btn" onClick={onLogout}>
-              {t.nav.signOut}
-            </button>
-          )}
         </div>
       </header>
 

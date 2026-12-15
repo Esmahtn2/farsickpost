@@ -16,15 +16,15 @@ export const PAINTINGS = {
     smallWidth: 1344,
     sizes: '(max-width: 767px) 160vw, 100vw',
 
-    SKY_END: 0.53, // göğün bittiği, denizin başladığı yükseklik
-    SEA_END: 0.8, // denizin bittiği, kumun başladığı yükseklik
+    SKY_END: 0.508, // göğün bittiği, denizin başladığı yükseklik
+    SEA_END: 0.83, // denizin bittiği, kumun başladığı yükseklik
     // Hareket etmeyen bölgeler (en çok 3 elips). center: tablo UV'si.
     // radiusX / radiusY: ikisi de tablo GENİŞLİĞİNİN oranıdır (eşitse ekranda
     // daire olur). Yarıçapın içi tamamen sabittir; koruma dışarı doğru söner.
     PROTECT: [
-      { center: [0.79, 0.148], radiusX: 0.09, radiusY: 0.16 }, // kadın ve kanatlar
-      { center: [0.83, 0.229], radiusX: 0.2, radiusY: 0.133 }, // altındaki bulut
-      { center: [0.947, 0.15], radiusX: 0.07, radiusY: 0.09 }, // bulutun sağda yükselen kısmı
+      { center: [0.745, 0.205], radiusX: 0.2, radiusY: 0.31 }, // kadın ve kanatlar
+      { center: [0.72, 0.365], radiusX: 0.33, radiusY: 0.14 }, // altındaki bulut
+      { center: [0.9, 0.28], radiusX: 0.12, radiusY: 0.12 }, // bulutun sağda yükselen kısmı
     ],
 
     // Gökkuşağının izlediği yol: 1344 × 3024 ızgarasında [x, y] noktaları.
@@ -32,20 +32,18 @@ export const PAINTINGS = {
     RAINBOW: {
       grid: { width: 1344, height: 3024 },
       points: [
-        [905, 678],
-        [818, 740],
-        [678, 860],
-        [587, 980],
-        [515, 1100],
-        [458, 1220],
-        [417, 1340],
-        [382, 1460],
-        [352, 1580],
-        [335, 1700],
-        [321, 1820],
-        [314, 1940],
-        [314, 2100],
-        [316, 2240],
+        [833, 1089],
+        [745, 1160],
+        [668, 1220],
+        [564, 1340],
+        [476, 1460],
+        [412, 1580],
+        [349, 1700],
+        [301, 1820],
+        [262, 1940],
+        [230, 2060],
+        [205, 2200],
+        [197, 2260],
       ],
       bandWidth: 120, // parlama maskesinin genişliği (ızgara pikseli)
     },
@@ -59,30 +57,28 @@ export const PAINTINGS = {
     smallWidth: 1360,
     sizes: 'max(100vw, 178vh)',
 
-    // Ufuk çizgisi 0.64'te, kıyı 0.77 civarında (debug katmanıyla ölçüldü).
-    SKY_END: 0.64,
-    SEA_END: 0.77,
-    PROTECT: [{ center: [0.74, 0.663], radiusX: 0.065, radiusY: 0.065 }], // yazan kadın, masa, tabure
+    // Ufuk çizgisi 0.592'de, kıyı 0.745 civarında.
+    SKY_END: 0.592,
+    SEA_END: 0.745,
+    PROTECT: [{ center: [0.79, 0.645], radiusX: 0.085, radiusY: 0.09 }], // yazan kadın, masa, tabure
 
     // Tablo ekranı "cover" ile kaplar; yatay odak (0 = sol, 1 = sağ).
     FOCUS_X: 0.7,
-    FOCUS_X_MOBILE: 0.8, // yazan figür kadrajda kalsın
+    FOCUS_X_MOBILE: 0.85, // yazan figür kadrajda kalsın
 
     // Akışın dokunmadığı şerit: gökteki gökkuşağı yayı (2720 × 1530 ızgarası).
     // Yalnızca akışı durdurur, parlama yapmaz. Görmek için ?debug=1.
     CALM: {
       grid: { width: 2720, height: 1530 },
       points: [
-        [794, 561],
-        [888, 459],
-        [1007, 349],
-        [1160, 255],
-        [1330, 179],
-        [1517, 128],
-        [1704, 105],
-        [1891, 111],
-        [2078, 145],
-        [2248, 204],
+        [2040, 34],
+        [1904, 77],
+        [1717, 162],
+        [1530, 281],
+        [1394, 400],
+        [1292, 510],
+        [1216, 612],
+        [1173, 680],
       ],
       bandWidth: 150,
     },
@@ -100,33 +96,34 @@ const HANDS = {
   SKY_END: 1.5,
   SEA_END: 1.6,
   PROTECT: [
-    { center: [0.92, 0.735], radiusX: 0.11, radiusY: 0.075 }, // sağ el, kol ve zarf
-    { center: [0.07, 0.85], radiusX: 0.11, radiusY: 0.065 }, // sol el ve kol
+    { center: [0.8, 0.51], radiusX: 0.23, radiusY: 0.1 }, // sağ el, kol ve zarf
+    { center: [0.19, 0.73], radiusX: 0.23, radiusY: 0.11 }, // sol el, kol ve (B hâlinde) zarf
   ],
 
   // Akışın dokunmadığı şerit: gökkuşağı yayı (2720 × 1530 ızgarası).
   CALM: {
     grid: { width: 2720, height: 1530 },
     points: [
-      [816, 571],
-      [898, 449],
-      [1034, 326],
-      [1224, 231],
-      [1442, 163],
-      [1686, 131],
-      [1958, 136],
-      [2176, 190],
-      [2312, 258],
+      [315, 748],
+      [408, 612],
+      [561, 459],
+      [765, 323],
+      [1020, 221],
+      [1360, 170],
+      [1700, 213],
+      [1955, 306],
+      [2176, 442],
+      [2329, 578],
     ],
     bandWidth: 170,
   },
 
   // Tablonun dışında kalan alanın rengi (mobilde üstte ve altta görünür):
   // tablonun üst ve alt kenarının ortalama rengi.
-  FILL: { top: '#868681', bottom: '#af937a' },
+  FILL: { top: '#6e4b4d', bottom: '#92655f' },
   // Mobil: tablo kırpılmaz. width: sahne genişliğinin katı,
   // centerY: tablonun merkezinin sahne yüksekliğindeki yeri (0 = üst, 1 = alt).
-  MOBILE_FIT: { width: 1.04, centerY: 0.56 },
+  MOBILE_FIT: { width: 1.4, centerY: 0.56 },
 };
 
 PAINTINGS.handsA = {
@@ -149,24 +146,24 @@ PAINTINGS.invitation = {
   smallWidth: 1360,
   sizes: 'max(100vw, 178vh)',
 
-  SKY_END: 0.6, // ufuk çizgisi
-  SEA_END: 0.655, // kıyı ve kumullar
+  SKY_END: 0.502, // ufuk çizgisi
+  SEA_END: 0.62, // kıyı ve kumullar
   PROTECT: [],
   // Hareket yalnızca pencerenin içinde: [sol, üst, sağ, alt] (tablo UV'si).
   // Kasa, pervaz, kartpostal ve zarf bunun dışında kalır ve sabittir.
-  WINDOW: [0.135, 0.075, 0.865, 0.75],
+  WINDOW: [0.135, 0.09, 0.865, 0.74],
 
   // Akışın dokunmadığı şerit: gökkuşağı yayı (2720 × 1530 ızgarası).
   CALM: {
     grid: { width: 2720, height: 1530 },
     points: [
-      [972, 583],
-      [1049, 466],
-      [1166, 359],
-      [1321, 272],
-      [1516, 218],
-      [1710, 204],
-      [1865, 218],
+      [1105, 238],
+      [1394, 213],
+      [1632, 272],
+      [1836, 383],
+      [1972, 510],
+      [2066, 629],
+      [2108, 697],
     ],
     bandWidth: 150,
   },
@@ -181,18 +178,18 @@ export const LIVE = {
   // frequency: gürültü sıklığı (büyüdükçe desen incelir)
   // speed: gürültü alanının saniyedeki kayması
   SKY: { amplitude: 0.003, frequency: 1.6, speed: 0.012 },
-  SEA: { amplitude: 0.002, frequency: 5.0, speed: 0.05 },
+  SEA: { amplitude: 0.004, frequency: 5.0, speed: 0.07 },
   // AKIŞ: bulutlar ve su tek yöne sürekli kayar (başa sarmadan döner).
   // distance: bir döngüde kat edilen yol (tablo genişliğinin oranı); artı = sağa.
   //   Büyüdükçe hareket belirginleşir ama fırça dokusu bulanır.
   // seconds: döngü süresi; küçüldükçe hızlanır (gök ve deniz ayrı).
   FLOW: {
     SKY: { distance: -0.045, seconds: 10, variation: 1.3 }, // variation: hız farklarının sıklığı
-    SEA: { distance: 0.012, seconds: 14, bands: 26 }, // bands: zıt yönlere akan yatay şerit sıklığı
+    SEA: { distance: 0.028, seconds: 9, bands: 26 }, // bands: zıt yönlere akan yatay şerit sıklığı
     EDGE_FADE: 0.04, // tablonun sağ ve sol kenarında akış söner
   },
   // PIRILTI: denizin açık fırça darbeleri parlayıp söner.
-  SHIMMER: { gain: 0.2, threshold: 0.5, frequency: 70, speed: 0.35 },
+  SHIMMER: { gain: 0.32, threshold: 0.5, frequency: 70, speed: 0.45 },
   WINDOW_SOFTNESS: 0.03, // pencere sınırında hareketin söndüğü mesafe (UV)
   PROTECT_SOFTNESS: 0.35, // koruma, yarıçapın bu oranı kadar dışında tamamen biter
   ZONE_SOFTNESS: 0.02, // bölge sınırlarının yumuşaklığı (UV yüksekliği)

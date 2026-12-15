@@ -1,22 +1,54 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
+import { countryOptions, normalizeCountry } from '../content/countries.js';
+import '../styles/room.css';
 
-export default function LedgerPage({ lang, user, onUserUpdated, onNavigate }) {
-  const t = appCopy[lang].ledger;
-  const isWelcome = new URLSearchParams(window.location.search).get('welcome') === '1';
-  const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
+/**
+ * Hesap sayfaları, tek form durumunu paylaşan iki görünüm:
+ *   view="profile"  → Profil: solda başkalarının gördüğü tanışma kartı, sağda düzenlenen alanlar
+ *   view="settings" → Adres ve ayarlar: adres, eşleşme kapsamı, yolculuk modu, hesap durumu
+ * Profil henüz hazır değilse (ad, şehir ya da adres eksik) ikisinin zorunlu
+ * alanları tek sayfada, "ilk kurulum" olarak gösterilir.
+ * Sunucu profili tek istekte kaydeder; her görünüm formun tamamını gönderir.
+ * Mektup arkadaşlığı tercihleri yalnızca Mektup arkadaşı sayfasında düzenlenir;
+ * profilde durumu ve o sayfaya giden bağlantı durur.
+ */
+
+/** Ayarlar yaprağı: solda başlık ve kısa açıklama, sağda alanlar. */
+function Group({ id, title, hint, children }) {
+  return (
+    <section className="room-sheet ledger-group" aria-labelledby={id}>
+      <div className="ledger-group__head">
+        <h2 className="ledger-group__title" id={id}>
+          {title}
+        </h2>
+        {hint && <p className="ledger-group__hint">{hint}</p>}
+      </div>
+      <div className="ledger-group__body">{children}</div>
+    </section>
+  );
+}
+
+export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated, onNavigate }) {
+  const t = appCopy[lang].profile;
+  const f = appCopy[lang].ledger; // alan etiketleri
+  const countries = countryOptions(lang);
+  const isSetup = !user.profileReady;
+  const mode = isSetup ? 'setup' : view;
 
   const [form, setForm] = useState(() => ({
     displayName: user.displayName || '',
     city: user.city || '',
-    country: user.country || 'TR',
+    country: normalizeCountry(user.country || 'TR'),
     languages: user.languages || 'TR, EN',
     bio: user.bio || '',
     tastes: user.tastes || '',
     status: user.status || 'active',
     matchScope: user.matchScope || 'any',
     salonPublic: user.salonPublic !== false,
+    travelCity: user.travelCity || '',
+    travelCountry: normalizeCountry(user.travelCountry),
     address: {
       recipientName: user.address?.recipientName || '',
       line1: user.address?.line1 || '',
@@ -27,24 +59,7 @@ export default function LedgerPage({ lang, user, onUserUpdated, onNavigate }) {
   }));
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
-  const [ledger, setLedger] = useState({ received: [], sent: [] });
-  const [tab, setTab] = useState('received'); // 'received' | 'sent' | 'favorites'
   const [copiedLink, setCopiedLink] = useState(false);
-
-  useEffect(() => {
-    apiRequest('/api/ledger').then((res) => {
-      if (res.ok) setLedger(res.data);
-    });
-  }, []);
-
-  const favorites = useMemo(() => {
-    const seen = new Set();
-    return [...ledger.received, ...ledger.sent].filter((card) => {
-      if (!card.isFavorite || seen.has(card.id)) return false;
-      seen.add(card.id);
-      return true;
-    });
-  }, [ledger]);
 
   const setField = (key) => (e) => {
     setForm((curr) => ({ ...curr, [key]: e.target.value }));
@@ -64,40 +79,23 @@ export default function LedgerPage({ lang, user, onUserUpdated, onNavigate }) {
 
     const res = await apiRequest('/api/profile', {
       method: 'PUT',
-      body: {
-        ...form,
-        address: {
-          ...form.address,
-          city: form.city,
-        },
-      },
+      body: { ...form, address: { ...form.address, city: form.city } },
     });
     setSaving(false);
 
     if (res.ok) {
       onUserUpdated(res.data.user);
-      setFeedback({ type: 'ok', text: t.saved });
+      setFeedback({ type: 'ok', text: isSetup && res.data.user.profileReady ? t.savedReady : t.saved });
     } else {
-      setFeedback({ type: 'error', text: t.saveError });
+      setFeedback({ type: 'error', text: t.errors[res.data?.error] || t.errors.generic });
     }
   };
 
-  const toggleFavorite = async (cardId) => {
-    const res = await apiRequest(`/api/cards/${cardId}/favorite`, { method: 'POST' });
-    if (!res.ok) return;
-    const nextFav = Boolean(res.data.isFavorite);
-    setLedger((curr) => ({
-      received: curr.received.map((c) => (c.id === cardId ? { ...c, isFavorite: nextFav } : c)),
-      sent: curr.sent.map((c) => (c.id === cardId ? { ...c, isFavorite: nextFav } : c)),
-    }));
-  };
-
   const salonPath = `/@${user.handle}`;
-  const salonUrl = `${window.location.origin}${salonPath}`;
 
   const copySalonUrl = async () => {
     try {
-      await navigator.clipboard.writeText(salonUrl);
+      await navigator.clipboard.writeText(`${window.location.origin}${salonPath}`);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 1800);
     } catch {
@@ -105,234 +103,312 @@ export default function LedgerPage({ lang, user, onUserUpdated, onNavigate }) {
     }
   };
 
-  const activeCards = tab === 'received' ? ledger.received : tab === 'sent' ? ledger.sent : favorites;
-  const emptyText =
-    tab === 'received' ? t.emptyReceived : tab === 'sent' ? t.emptySent : t.emptyFavorites;
+  const go = (to) => (e) => {
+    e.preventDefault();
+    setFeedback({ type: '', text: '' });
+    onNavigate(to);
+  };
 
-  return (
-    <section>
-      <header className="iris-page-head">
-        <p className="iris-eyebrow">{t.eyebrow}</p>
-        <h1 className="iris-title">{t.title}</h1>
-      </header>
+  const countryName = (code) => countries.find((c) => c.code === code)?.name || code;
 
-      {(isWelcome || !user.profileReady) && (
-        <div className="iris-notice" style={{ marginBottom: '1.5rem' }}>
-          {t.welcomeNote}
+  const identityFields = (
+    <div className="room-fields room-fields--2">
+      <div className="iris-field">
+        <label htmlFor="l-name">{f.displayName}</label>
+        <input id="l-name" value={form.displayName} onChange={setField('displayName')} required />
+      </div>
+      <div className="iris-field">
+        <label htmlFor="l-lang">{f.languages}</label>
+        <input id="l-lang" value={form.languages} onChange={setField('languages')} />
+      </div>
+      <div className="iris-field">
+        <label htmlFor="l-city">{f.city}</label>
+        <input id="l-city" value={form.city} onChange={setField('city')} required />
+      </div>
+      <div className="iris-field">
+        <label htmlFor="l-country">{f.country}</label>
+        <select id="l-country" value={form.country} onChange={setField('country')} required>
+          <option value="">{f.countryPick}</option>
+          {countries.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+
+  const addressFields = (
+    <div className="room-fields">
+      <div className="iris-field">
+        <label htmlFor="a-name">{f.recipientName}</label>
+        <input id="a-name" value={form.address.recipientName} onChange={setAddr('recipientName')} required />
+      </div>
+      <div className="iris-field">
+        <label htmlFor="a-line1">{f.line1}</label>
+        <input id="a-line1" value={form.address.line1} onChange={setAddr('line1')} required />
+      </div>
+      <div className="room-fields room-fields--2">
+        <div className="iris-field">
+          <label htmlFor="a-line2">{f.line2}</label>
+          <input id="a-line2" value={form.address.line2} onChange={setAddr('line2')} />
         </div>
+        <div className="iris-field">
+          <label htmlFor="a-postal">{f.postalCode}</label>
+          <input id="a-postal" value={form.address.postalCode} onChange={setAddr('postalCode')} />
+        </div>
+      </div>
+      <div className="iris-field">
+        <label htmlFor="a-country">{f.addrCountry}</label>
+        <input id="a-country" value={form.address.country} onChange={setAddr('country')} />
+      </div>
+    </div>
+  );
+
+  const actions = (
+    <div className="room-actions">
+      <button className="iris-btn" type="submit" disabled={saving}>
+        {saving ? t.saving : t.save}
+      </button>
+      <p className={feedback.type === 'error' ? 'room-feedback is-error' : 'room-feedback is-ok'} role="status">
+        {feedback.text}
+      </p>
+    </div>
+  );
+
+  const header = (
+    <header>
+      <h1 className="ink-room__title">
+        {mode === 'setup' ? t.setupTitle : mode === 'settings' ? t.settingsTitle : t.title}
+      </h1>
+      <p className="ink-room__lead">
+        {mode === 'setup' ? t.setupLead : mode === 'settings' ? t.settingsLead : t.lead}
+      </p>
+      {mode !== 'setup' && (
+        <nav className="room-switch" aria-label={t.switchLabel}>
+          <a href="/profile" aria-current={mode === 'profile' ? 'page' : undefined} onClick={go('/profile')}>
+            {t.navProfile}
+          </a>
+          <a href="/settings" aria-current={mode === 'settings' ? 'page' : undefined} onClick={go('/settings')}>
+            {t.navSettings}
+          </a>
+        </nav>
       )}
+    </header>
+  );
 
-      <form className="iris-form" onSubmit={onSave}>
-        <div className="stationery-card">
-          <h2 className="iris-title" style={{ fontSize: '1.65rem', marginBottom: '1.25rem' }}>
-            {t.profileTitle}
-          </h2>
+  /* ---------- İlk kurulum ---------- */
+  if (mode === 'setup') {
+    return (
+      <section className="ink-room">
+        <div className="ink-room__inner ledger-inner">
+          {header}
+          <form className="room-form ledger-groups" onSubmit={onSave}>
+            <Group id="g-identity" title={t.aboutTitle}>
+              {identityFields}
+            </Group>
+            <Group id="g-address" title={t.addressTitle} hint={`${t.settingsLead} ${t.addressHint}`}>
+              {addressFields}
+            </Group>
+            {actions}
+          </form>
+        </div>
+      </section>
+    );
+  }
 
-          <div className="iris-form">
-            <div className="iris-grid-2">
-              <div className="iris-field">
-                <label htmlFor="l-name">{t.displayName}</label>
-                <input id="l-name" value={form.displayName} onChange={setField('displayName')} required />
-              </div>
-              <div className="iris-field">
-                <label htmlFor="l-lang">{t.languages}</label>
-                <input id="l-lang" value={form.languages} onChange={setField('languages')} />
-              </div>
-              <div className="iris-field">
-                <label htmlFor="l-city">{t.city}</label>
-                <input id="l-city" value={form.city} onChange={setField('city')} required />
-              </div>
-              <div className="iris-field">
-                <label htmlFor="l-country">{t.country}</label>
-                <input
-                  id="l-country"
-                  maxLength={10}
-                  value={form.country}
-                  onChange={setField('country')}
-                  required
-                />
-              </div>
-            </div>
+  /* ---------- Adres ve ayarlar ---------- */
+  if (mode === 'settings') {
+    return (
+      <section className="ink-room">
+        <div className="ink-room__inner ledger-inner">
+          {header}
+          <form className="room-form ledger-groups" onSubmit={onSave}>
+            <Group id="g-address" title={t.addressTitle} hint={t.addressHint}>
+              {addressFields}
+            </Group>
 
-            <div className="iris-field">
-              <label htmlFor="l-bio">{t.bio}</label>
-              <textarea id="l-bio" maxLength={400} value={form.bio} onChange={setField('bio')} />
-            </div>
-
-            <div className="iris-field">
-              <label htmlFor="l-tastes">{t.tastes}</label>
-              <textarea id="l-tastes" maxLength={400} value={form.tastes} onChange={setField('tastes')} />
-            </div>
-
-            <div className="iris-grid-2">
+            <Group id="g-scope" title={t.scopeTitle} hint={t.scopeHint}>
               <div className="iris-field">
-                <label htmlFor="l-status">{t.statusLabel}</label>
-                <select id="l-status" value={form.status} onChange={setField('status')}>
-                  <option value="active">{t.statusActive}</option>
-                  <option value="resting">{t.statusResting}</option>
-                </select>
-              </div>
-              <div className="iris-field">
-                <label htmlFor="l-scope">{t.scopeLabel}</label>
+                <label htmlFor="l-scope" className="room-sr">
+                  {f.scopeLabel}
+                </label>
                 <select id="l-scope" value={form.matchScope} onChange={setField('matchScope')}>
-                  <option value="any">{t.scopeAny}</option>
-                  <option value="domestic">{t.scopeDomestic}</option>
+                  <option value="any">{f.scopeAny}</option>
+                  <option value="domestic">{f.scopeDomestic}</option>
                 </select>
               </div>
-            </div>
+            </Group>
 
-            <div className="iris-field">
-              <label htmlFor="l-salon">{t.salonLabel}</label>
-              <select
-                id="l-salon"
-                value={form.salonPublic ? 'public' : 'private'}
-                onChange={(e) =>
-                  setForm((curr) => ({ ...curr, salonPublic: e.target.value === 'public' }))
-                }
-              >
-                <option value="public">{t.salonPublicOpt}</option>
-                <option value="private">{t.salonPrivateOpt}</option>
-              </select>
-            </div>
-
-            <div className="salon-share-bar">
-              <code>{salonPath}</code>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <button type="button" className="iris-ghost-btn" onClick={copySalonUrl}>
-                  {copiedLink ? t.salonCopied : t.salonCopyBtn}
-                </button>
+            <Group id="g-travel" title={t.travelTitle} hint={f.travelHint}>
+              <div className="room-fields room-fields--2">
+                <div className="iris-field">
+                  <label htmlFor="l-travel-city">{f.travelCity}</label>
+                  <input id="l-travel-city" value={form.travelCity} onChange={setField('travelCity')} />
+                </div>
+                <div className="iris-field">
+                  <label htmlFor="l-travel-country">{f.travelCountry}</label>
+                  <select id="l-travel-country" value={form.travelCountry} onChange={setField('travelCountry')}>
+                    <option value="">{f.travelCountrySame}</option>
+                    {countries.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {form.travelCity && (
                 <button
                   type="button"
-                  className="iris-ghost-btn"
-                  onClick={() => onNavigate(salonPath)}
+                  className="room-link ledger-group__extra"
+                  onClick={() => {
+                    setForm((curr) => ({ ...curr, travelCity: '', travelCountry: '' }));
+                    setFeedback({ type: '', text: '' });
+                  }}
                 >
-                  {t.salonViewBtn}
+                  {t.travelClear}
                 </button>
-              </div>
-            </div>
-          </div>
-        </div>
+              )}
+            </Group>
 
-        <div className="stationery-card stationery-card--accent">
-          <h2 className="iris-title" style={{ fontSize: '1.65rem', marginBottom: '0.6rem' }}>
-            {t.addressTitle}
-          </h2>
-          <p className="iris-hint" style={{ marginBottom: '1.25rem' }}>
-            {t.addressPrivacy}
-          </p>
-
-          <div className="iris-form">
-            <div className="iris-field">
-              <label htmlFor="a-name">{t.recipientName}</label>
-              <input
-                id="a-name"
-                value={form.address.recipientName}
-                onChange={setAddr('recipientName')}
-                required
-              />
-            </div>
-
-            <div className="iris-field">
-              <label htmlFor="a-line1">{t.line1}</label>
-              <input id="a-line1" value={form.address.line1} onChange={setAddr('line1')} required />
-            </div>
-
-            <div className="iris-grid-2">
+            <Group id="g-status" title={t.statusTitle} hint={t.matchHint}>
               <div className="iris-field">
-                <label htmlFor="a-line2">{t.line2}</label>
-                <input id="a-line2" value={form.address.line2} onChange={setAddr('line2')} />
+                <label htmlFor="l-status" className="room-sr">
+                  {f.statusLabel}
+                </label>
+                <select id="l-status" value={form.status} onChange={setField('status')}>
+                  <option value="active">{f.statusActive}</option>
+                  <option value="resting">{f.statusResting}</option>
+                </select>
               </div>
-              <div className="iris-field">
-                <label htmlFor="a-postal">{t.postalCode}</label>
-                <input id="a-postal" value={form.address.postalCode} onChange={setAddr('postalCode')} />
-              </div>
-            </div>
+            </Group>
 
-            <div className="iris-field">
-              <label htmlFor="a-country">{t.addrCountry}</label>
-              <input id="a-country" value={form.address.country} onChange={setAddr('country')} />
-            </div>
-
-            {feedback.text && (
-              <div className={feedback.type === 'ok' ? 'iris-notice iris-notice--ok' : 'iris-notice'}>
-                {feedback.text}
-              </div>
-            )}
-
-            <div>
-              <button className="iris-btn" type="submit" disabled={saving}>
-                {saving ? t.saving : t.saveBtn}
-              </button>
-            </div>
-          </div>
+            {actions}
+          </form>
         </div>
-      </form>
+      </section>
+    );
+  }
 
-      <div style={{ marginTop: '3rem' }}>
-        <div className="atlas-pills" role="tablist" style={{ marginBottom: '1rem' }}>
-          <button
-            type="button"
-            role="tab"
-            className={tab === 'received' ? 'atlas-pill is-active' : 'atlas-pill'}
-            aria-selected={tab === 'received'}
-            onClick={() => setTab('received')}
-          >
-            {t.galleryReceived} ({ledger.received.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className={tab === 'sent' ? 'atlas-pill is-active' : 'atlas-pill'}
-            aria-selected={tab === 'sent'}
-            onClick={() => setTab('sent')}
-          >
-            {t.gallerySent} ({ledger.sent.length})
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className={tab === 'favorites' ? 'atlas-pill is-active' : 'atlas-pill'}
-            aria-selected={tab === 'favorites'}
-            onClick={() => setTab('favorites')}
-          >
-            ★ {t.galleryFavorites} ({favorites.length})
-          </button>
-        </div>
+  /* ---------- Profil ---------- */
+  const name = form.displayName.trim();
+  const place = [form.city.trim(), form.country ? countryName(form.country) : ''].filter(Boolean).join(', ');
+  const penpalOpen = Boolean(user.penpalOpen);
 
-        {activeCards.length === 0 ? (
-          <p className="iris-hint" style={{ marginTop: '0.5rem' }}>
-            {emptyText}
-          </p>
-        ) : (
-          <div className="salon-grid">
-            {activeCards.map((card, i) => (
-              <figure className="salon-item" key={`${card.direction}-${card.id}`} style={{ margin: 0 }}>
-                {card.photoUrl && <img className="salon-item__img" src={card.photoUrl} alt={card.code} />}
-                <div className="salon-item__top">
-                  <p className="salon-item__fig">
-                    Fig. {String(activeCards.length - i).padStart(2, '0')} · {card.code} ·{' '}
-                    {card.status === 'expired' ? t.expiredTag : t.daysMeta(card.travelDays)}
-                    {card.distanceKm ? ` · ${card.distanceKm.toLocaleString(locale)} km` : ''}
-                  </p>
-                  <button
-                    type="button"
-                    className={card.isFavorite ? 'fav-btn is-fav' : 'fav-btn'}
-                    aria-pressed={card.isFavorite}
-                    aria-label={t.galleryFavorites}
-                    onClick={() => toggleFavorite(card.id)}
+  return (
+    <section className="ink-room">
+      <div className="ink-room__inner">
+        {header}
+
+        <div className="ledger-profile">
+          <aside className="ledger-side">
+            <p className="ledger-side__caption" id="id-card-caption">
+              {t.cardCaption}
+            </p>
+            {/* Başkalarının gördüğü tanışma kartı: formdaki yazılanları anında gösterir */}
+            <article className="id-card" aria-labelledby="id-card-caption">
+              <span className="id-card__stamp" aria-hidden="true">
+                {(name || t.cardNoName).charAt(0).toLocaleUpperCase(lang)}
+              </span>
+              <h2 className={name ? 'id-card__name' : 'id-card__name is-empty'}>{name || t.cardNoName}</h2>
+              <p className={form.city.trim() ? 'id-card__place' : 'id-card__place is-empty'}>
+                {form.city.trim() ? place : t.cardNoPlace}
+              </p>
+              <p className={form.bio.trim() ? 'id-card__bio' : 'id-card__bio is-empty'}>
+                {form.bio.trim() || t.cardNoBio}
+              </p>
+              {(form.tastes.trim() || form.languages.trim()) && (
+                <dl className="id-card__facts">
+                  {form.tastes.trim() && (
+                    <div>
+                      <dt>{t.cardTastes}</dt>
+                      <dd>{form.tastes.trim()}</dd>
+                    </div>
+                  )}
+                  {form.languages.trim() && (
+                    <div>
+                      <dt>{t.cardLanguages}</dt>
+                      <dd>{form.languages.trim()}</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
+              <p className="id-card__wall">
+                <span className="id-card__wall-label">{t.cardWall}</span>
+                {form.salonPublic ? (
+                  <a href={salonPath} className="room-link" onClick={go(salonPath)}>
+                    {salonPath}
+                  </a>
+                ) : (
+                  <span className="id-card__wall-private">{t.cardWallPrivate}</span>
+                )}
+              </p>
+            </article>
+
+            {/* Mektup arkadaşlığı: yalnızca durum ve sayfaya giden bağlantı */}
+            <div className="ledger-pal">
+              <p className="ledger-pal__state">
+                <span className={penpalOpen ? 'ledger-pal__mark is-on' : 'ledger-pal__mark'} aria-hidden="true" />
+                {penpalOpen ? t.palOn : t.palOff}
+              </p>
+              <p className="ledger-pal__hint">{penpalOpen ? t.palOnHint : t.palOffHint}</p>
+              <a href="/penpals" className="room-link room-link--light ledger-pal__link" onClick={go('/penpals')}>
+                {t.palLink}
+              </a>
+            </div>
+          </aside>
+
+          <form className="room-form ledger-edit" onSubmit={onSave}>
+            <div className="room-sheet">
+              <h2 className="room-sheet__title">{t.aboutTitle}</h2>
+              <div className="room-fields">
+                {identityFields}
+                <div className="iris-field">
+                  <label htmlFor="l-bio">{f.bio}</label>
+                  <textarea id="l-bio" maxLength={400} value={form.bio} onChange={setField('bio')} />
+                </div>
+                <div className="iris-field">
+                  <label htmlFor="l-tastes">{f.tastes}</label>
+                  <textarea id="l-tastes" maxLength={400} value={form.tastes} onChange={setField('tastes')} />
+                </div>
+              </div>
+            </div>
+
+            <div className="room-sheet">
+              <h2 className="room-sheet__title">{t.wallTitle}</h2>
+              <p className="room-sheet__hint">{t.wallHint}</p>
+              <div className="room-fields">
+                <div className="iris-field">
+                  <label htmlFor="l-salon">{f.salonLabel}</label>
+                  <select
+                    id="l-salon"
+                    value={form.salonPublic ? 'public' : 'private'}
+                    onChange={(e) => {
+                      setForm((curr) => ({ ...curr, salonPublic: e.target.value === 'public' }));
+                      setFeedback({ type: '', text: '' });
+                    }}
                   >
-                    {card.isFavorite ? '★' : '☆'}
+                    <option value="public">{f.salonPublicOpt}</option>
+                    <option value="private">{f.salonPrivateOpt}</option>
+                  </select>
+                </div>
+                <div className="room-share">
+                  <code>{salonPath}</code>
+                  <button type="button" className="room-link" onClick={copySalonUrl}>
+                    {copiedLink ? t.wallCopied : t.wallCopy}
+                  </button>
+                  <button type="button" className="room-link" onClick={() => onNavigate(salonPath)}>
+                    {t.wallView}
                   </button>
                 </div>
-                <p className="salon-item__peer">
-                  {card.direction === 'sent' ? '→ ' : ''}
-                  {card.peerName} — {card.peerCity}, {card.peerCountry}
-                </p>
-                {card.thankYouNote && <p className="salon-item__note">“{card.thankYouNote}”</p>}
-              </figure>
-            ))}
-          </div>
-        )}
+              </div>
+            </div>
+
+            {actions}
+          </form>
+        </div>
       </div>
     </section>
   );

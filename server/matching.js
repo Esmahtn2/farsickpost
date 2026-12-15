@@ -4,6 +4,9 @@ import { pickPrompt } from './prompts.js';
 
 // Sent by Iris özgün denge kuralları
 export const EXPIRY_DAYS = 60;
+export const INACTIVE_DAYS = 90;
+// Süresi dolan kart, yola çıkışından en çok bu kadar gün sonra damgalanabilir.
+export const LATE_STAMP_DAYS = 365;
 const SLOT_MILESTONES = [3, 10, 25, 50, 100]; // başlangıç 3 slot, her eşikte +1 (en çok 8)
 
 /** Tamamlanan (damgalanan) kart sayısına göre eşzamanlı yolda kart hakkı. */
@@ -15,7 +18,7 @@ export function slotLimitFor(stampedSentCount) {
   return slots;
 }
 
-/** 60 günü aşmış yolda kartları otomatik süresi dolmuş işaretler (slot açılır). */
+/** 60 günü aşmış yolda kartları süresi dolmuş işaretler, 90 gün pasif gerçek hesapları dinlenmeye alır. */
 export function reconcileExpired(db) {
   db.prepare(`
     UPDATE cards
@@ -23,6 +26,14 @@ export function reconcileExpired(db) {
     WHERE status = 'traveling'
       AND julianday('now') - julianday(sent_at) >= ?
   `).run(EXPIRY_DAYS);
+
+  db.prepare(`
+    UPDATE users
+    SET status = 'resting', auto_rested_at = datetime('now')
+    WHERE is_demo = 0
+      AND status = 'active'
+      AND julianday('now') - julianday(last_seen_at) >= ?
+  `).run(INACTIVE_DAYS);
 }
 
 /** Kullanıcının profil + şifreli adresi eşleşmeye hazır mı? */
@@ -65,10 +76,16 @@ export function drawCardFor(db, sender) {
     return { error: 'slot_limit', traveling, limit };
   }
 
+  // Yolculuk Modundaysa gönderim konumu geçici şehir/ülkedir.
+  const isTravelingMode = Boolean(sender.travel_city && sender.travel_city.trim());
+  const originCity = isTravelingMode ? sender.travel_city.trim() : sender.city;
+  const originCountry = (isTravelingMode ? sender.travel_country : sender.country) || sender.country || 'TR';
+
   const scopeClause = sender.match_scope === 'domestic' ? 'AND u.country = ?' : '';
   const params = [sender.id, sender.id, sender.id];
-  if (sender.match_scope === 'domestic') params.push(sender.country);
+  if (sender.match_scope === 'domestic') params.push(originCountry);
 
+  // Yolculuk Modundaki kullanıcılar (travel_city dolu) evdeki posta kutusu dolmasın diye alıcı havuzundan hariç tutulur.
   const candidates = db
     .prepare(
       `SELECT u.*, a.encrypted_payload
@@ -76,12 +93,13 @@ export function drawCardFor(db, sender) {
        INNER JOIN addresses a ON a.user_id = u.id
        WHERE u.id != ?
          AND u.status = 'active'
+         AND u.travel_city = ''
          AND u.display_name != ''
          AND u.city != ''
          AND NOT EXISTS (
+           -- İki üye arasında aynı yönde yalnızca bir kart: daha önce yazılan kişi tekrar çekilmez.
            SELECT 1 FROM cards c
            WHERE c.sender_id = ? AND c.recipient_id = u.id
-             AND (c.status = 'traveling' OR julianday('now') - julianday(c.sent_at) < 60)
          )
          AND NOT EXISTS (
            SELECT 1 FROM cards c
@@ -115,10 +133,18 @@ export function drawCardFor(db, sender) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const insert = db.prepare(`
-      INSERT INTO cards (code, sender_id, recipient_id, status, prompt_tr, prompt_en)
-      VALUES (?, ?, ?, 'traveling', ?, ?)
+      INSERT INTO cards (code, sender_id, recipient_id, status, origin_city, origin_country, prompt_tr, prompt_en)
+      VALUES (?, ?, ?, 'traveling', ?, ?, ?, ?)
     `);
-    const res = insert.run(code, sender.id, chosen.id, prompt.tr, prompt.en);
+    const res = insert.run(
+      code,
+      sender.id,
+      chosen.id,
+      originCity,
+      originCountry,
+      prompt.tr,
+      prompt.en,
+    );
     cardId = Number(res.lastInsertRowid);
 
     if (chosen.receive_credits > 0) {
@@ -137,6 +163,8 @@ export function drawCardFor(db, sender) {
       id: cardId,
       code,
       status: 'traveling',
+      originCity,
+      originCountry,
       prompt: { tr: prompt.tr, en: prompt.en },
       sentAt: new Date().toISOString(),
       recipient: {
@@ -169,7 +197,8 @@ export function stampCardFor(db, recipient, { code, note, photoPath }) {
 
   const card = db
     .prepare(
-      `SELECT c.*, u.display_name AS sender_name, u.city AS sender_city, u.country AS sender_country
+      `SELECT c.*, u.display_name AS sender_name, u.city AS sender_city, u.country AS sender_country,
+              julianday('now') - julianday(c.sent_at) AS age_days
        FROM cards c
        INNER JOIN users u ON u.id = c.sender_id
        WHERE c.code = ?`,
@@ -177,10 +206,14 @@ export function stampCardFor(db, recipient, { code, note, photoPath }) {
     .get(normalized);
 
   if (!card) return { error: 'not_found' };
+  if (card.sender_id === recipient.id) return { error: 'own_card' };
   if (card.recipient_id !== recipient.id) return { error: 'not_recipient' };
   if (card.status === 'stamped') return { error: 'already_stamped' };
+  if (card.status === 'expired' && card.age_days > LATE_STAMP_DAYS) return { error: 'too_late' };
 
   const cleanNote = String(note || '').trim().slice(0, 600);
+  // İlk eklenen fotoğraf kalır: gönderen eklediyse alıcınınki kullanılmaz.
+  const finalPhoto = card.photo_path || photoPath || null;
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -188,10 +221,11 @@ export function stampCardFor(db, recipient, { code, note, photoPath }) {
       UPDATE cards
       SET status = 'stamped',
           thank_you_note = ?,
-          photo_path = COALESCE(?, photo_path),
+          photo_by = CASE WHEN photo_path IS NULL AND ? IS NOT NULL THEN ? ELSE photo_by END,
+          photo_path = COALESCE(photo_path, ?),
           stamped_at = datetime('now')
       WHERE id = ?
-    `).run(cleanNote, photoPath || null, card.id);
+    `).run(cleanNote, photoPath || null, recipient.id, photoPath || null, card.id);
 
     // Gönderen artık alıcı havuzunda öncelik kazanır (karşılıklılık kuralı)
     db.prepare('UPDATE users SET receive_credits = receive_credits + 1 WHERE id = ?').run(
@@ -211,7 +245,8 @@ export function stampCardFor(db, recipient, { code, note, photoPath }) {
       senderCity: card.sender_city,
       senderCountry: card.sender_country,
       thankYouNote: cleanNote,
-      photoUrl: photoPath ? `/uploads/${photoPath}` : null,
+      photoUrl: finalPhoto ? `/uploads/${finalPhoto}` : null,
+      photoKept: Boolean(card.photo_path),
       stampedAt: new Date().toISOString(),
     },
   };

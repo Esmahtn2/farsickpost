@@ -1,0 +1,124 @@
+/* ---------- Giriş: bordo duvardaki İris freski ve kayıt kâğıdı ----------
+   Fresk ekranı kaplar; form, duvarın boş sol tarafına asılmış bir kâğıttır. */
+
+.login-room {
+  --sheet: #f3ead6;
+  --wall: #7a353a;
+
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  width: 100vw;
+  min-height: calc(100vh - 5.2rem);
+  margin: -2.6rem 0 -5rem calc(50% - 50vw); /* .iris-main iç boşluğunu kapatır */
+  padding: 3.5rem max(1.25rem, calc(50vw - 35rem));
+  overflow: hidden;
+  background: var(--wall);
+}
+
+.login-room__painting {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center; /* figür sağda kalır */
+}
+
+/* Kâğıt: hafif eğik, masaya bırakılmış gibi */
+.login-sheet {
+  width: min(100%, 26.5rem);
+  padding: 2.4rem 2.3rem 2rem;
+  color: var(--ink);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 6rem),
+    var(--sheet);
+  box-shadow:
+    0 0.1rem 0.3rem rgba(20, 25, 35, 0.35),
+    0 2.2rem 3rem -1.4rem rgba(20, 25, 35, 0.7);
+  transform: rotate(-1deg);
+}
+
+.login-sheet__title {
+  margin: 0;
+  font: italic 500 clamp(2.3rem, 3.6vw, 3rem) / 1 var(--serif);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.login-sheet__lead {
+  margin: 0.9rem 0 1.8rem;
+  font-size: 1.1rem;
+  line-height: 1.45;
+  opacity: 0.82;
+}
+
+.login-sheet .iris-btn {
+  width: 100%;
+}
+
+/* Giriş yap / Kayıt ol: kâğıdın üstünde iki eşit başlık */
+.login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 1.7rem;
+  border-bottom: 1px solid rgba(28, 38, 51, 0.2);
+}
+
+.login-tab {
+  margin-bottom: -1px;
+  padding: 0.2rem 0 0.7rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 1.15rem;
+  color: rgba(28, 38, 51, 0.6);
+  background: transparent;
+  cursor: pointer;
+}
+
+.login-tab:hover {
+  color: var(--ink);
+}
+
+.login-tab.is-active {
+  font-weight: 600;
+  color: var(--ink);
+  border-bottom-color: var(--seal, #9e2b25);
+}
+
+.login-tab:focus-visible {
+  outline: 2px solid var(--seal, #9e2b25);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .login-room {
+    align-items: end;
+    min-height: calc(100vh - 11rem);
+    margin-top: -1.6rem;
+    padding: 74vw 1rem 2rem; /* üstte fresk görünsün */
+  }
+
+  /* Dar ekranda fresk üstte bir şerit olur, altı duvar rengine erir */
+  .login-room__painting {
+    inset: 0 0 auto;
+    height: 92vw;
+    object-position: 88% center;
+    -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
+    mask-image: linear-gradient(180deg, #000 72%, transparent);
+  }
+
+  .login-sheet {
+    padding: 1.8rem 1.4rem 1.6rem;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-sheet {
+    transform: none;
+  }
+}

@@ -41,6 +41,8 @@ const LANDMASSES = [
   'M 812 296 L 866 290 L 908 314 L 916 352 L 888 378 L 846 370 L 810 356 L 802 324 Z M 942 368 L 956 382 L 944 402 L 932 392 Z',
 ];
 
+const hasCoords = (end) => Number.isFinite(end?.lat) && Number.isFinite(end?.lon);
+
 function arcPath(from, to) {
   const p1 = project(from.lat, from.lon);
   const p2 = project(to.lat, to.lon);
@@ -84,6 +86,7 @@ export default function PainterlyAtlas({ home, routes = [], copy, lang }) {
     }
     for (const r of visibleRoutes) {
       for (const end of [r.from, r.to]) {
+        if (!hasCoords(end)) continue;
         const key = `${end.city}-${end.country}`;
         if (!map.has(key)) map.set(key, { ...end, isHome: false });
       }
@@ -173,6 +176,8 @@ export default function PainterlyAtlas({ home, routes = [], copy, lang }) {
           {/* Kartpostal rotaları */}
           <g fill="none" strokeLinecap="round">
             {visibleRoutes.map((route) => {
+              // Gizli bir tarafın konumu gelmediyse bu rota haritaya çizilmez (künyede yine görünür).
+              if (!hasCoords(route.from) || !hasCoords(route.to)) return null;
               const d = arcPath(route.from, route.to);
               const isSelected = activeRoute?.id === route.id;
               const isTraveling = route.status === 'traveling';
@@ -267,8 +272,11 @@ export default function PainterlyAtlas({ home, routes = [], copy, lang }) {
               · {activeRoute.distanceKm.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')} km
             </p>
             <p className="atlas-caption__route">
-              {activeRoute.from.city} ({activeRoute.from.country}) → {activeRoute.to.city} (
-              {activeRoute.to.country}) — <span>{activeRoute.peerName}</span>
+              {[activeRoute.from, activeRoute.to]
+                .filter((end) => end.city)
+                .map((end) => `${end.city}${end.country ? ` (${end.country})` : ''}`)
+                .join(' → ')}
+              {activeRoute.peerName ? <> — <span>{activeRoute.peerName}</span></> : null}
             </p>
             {activeRoute.thankYouNote && (
               <p className="salon-item__note">“{activeRoute.thankYouNote}”</p>

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import {
   decryptAddress,
@@ -22,7 +23,26 @@ import {
 } from './matching.js';
 import { isMailConfigured, sendStampedEmail } from './mailer.js';
 import { pickPrompt } from './prompts.js';
-import { computeStamps, distanceKm, resolveCityCoords } from './atlas.js';
+import { distanceKm, resolveCityCoords } from './atlas.js';
+import { buildStampBook, continentOf, longestMonthStreak, markStampsSeen, syncEarnedStamps } from './stamps.js';
+import {
+  acceptPenpalRequest,
+  blockPenpal,
+  closePenpalMatch,
+  isPenpalError,
+  passPenpalRequest,
+  penpalOverview,
+  savePenpalSettings,
+  sendPenpalRequest,
+} from './penpals.js';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+function optionalAsset(filename) {
+  const inPublic = path.join(ROOT_DIR, 'public', 'assets', filename);
+  const inDist = path.join(ROOT_DIR, 'dist', 'assets', filename);
+  return existsSync(inPublic) || existsSync(inDist) ? `/assets/${filename}` : null;
+}
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CONTROL_RE = /[\u0000-\u001f\u007f]/;
@@ -68,12 +88,14 @@ function cleanText(value, maxLen) {
 }
 
 function makeHandle(db, email) {
-  const base = email
+  let base = email
     .split('@')[0]
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
-    .slice(0, 20) || 'messenger';
+    .slice(0, 20);
+  // Sayfa adresi (/@kullanici) en az 2 karakter ister; kısa ya da Latin dışı e-posta adları için yedek ad.
+  if (base.length < 2) base = 'messenger';
   let candidate = base;
   while (db.prepare('SELECT 1 FROM users WHERE handle = ?').get(candidate)) {
     candidate = `${base}-${crypto.randomInt(100, 999)}`;
@@ -107,14 +129,18 @@ function serializeUser(db, user) {
     status: user.status,
     matchScope: user.match_scope,
     salonPublic: Boolean(user.salon_public),
+    travelCity: user.travel_city || '',
+    travelCountry: user.travel_country || '',
+    isTravelingMode: Boolean(user.travel_city && user.travel_city.trim()),
     receiveCredits: user.receive_credits,
     profileReady: isProfileReady(db, user),
+    penpalOpen: Boolean(user.penpal_open),
     address,
   };
 }
 
 /** Kullanıcının Boya Atlası rotalarını, kilometrelerini ve Pul Defterini hesaplar. */
-function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } = {}) {
+function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, publicView = false } = {}) {
   const homeCoords = resolveCityCoords(user.city || 'İstanbul', user.country || 'TR');
   const home = {
     city: user.city || 'İstanbul',
@@ -136,15 +162,18 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } =
     .prepare(
       `SELECT c.*,
               s.display_name AS sender_name, s.city AS sender_city, s.country AS sender_country,
-              r.display_name AS recipient_name, r.city AS recipient_city, r.country AS recipient_country
+              r.display_name AS recipient_name, r.city AS recipient_city, r.country AS recipient_country,
+              s.salon_public AS sender_public, r.salon_public AS recipient_public
        FROM cards c
        INNER JOIN users s ON s.id = c.sender_id
        INNER JOIN users r ON r.id = c.recipient_id
        WHERE (c.sender_id = ? OR c.recipient_id = ?)
          AND c.status IN ${statusFilter}
+         AND NOT (c.status = 'traveling' AND c.recipient_id = ?)
+         ${publicView ? 'AND r.salon_public = 1' : ''}
        ORDER BY COALESCE(c.stamped_at, c.sent_at) DESC`,
     )
-    .all(user.id, user.id);
+    .all(user.id, user.id, user.id);
 
   const citiesSet = new Set();
   const trCitiesSet = new Set();
@@ -155,12 +184,20 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } =
   let sentStamped = 0;
   let receivedStamped = 0;
   let traveling = 0;
-  let internationalCount = 0;
   let notesOrPhotosCount = 0;
+  let fastestDays = Infinity;
+  let slowestDays = 0;
+  const homeCountry = (user.country || 'TR').toUpperCase();
+  const foreignCountries = new Set();
+  const continents = new Set([continentOf(homeCountry)].filter(Boolean));
+  const sentMonths = [];
 
   const routes = rows.map((row) => {
     const isSent = row.sender_id === user.id;
-    const fromCoords = resolveCityCoords(row.sender_city, row.sender_country);
+    const senderHidden = publicView && !isSent && row.sender_public !== 1;
+    const fromCity = row.origin_city || row.sender_city;
+    const fromCountry = row.origin_country || row.sender_country;
+    const fromCoords = resolveCityCoords(fromCity, fromCountry);
     const toCoords = resolveCityCoords(row.recipient_city, row.recipient_country);
     const km = distanceKm(fromCoords, toCoords);
     const days =
@@ -170,19 +207,22 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } =
 
     if (row.status === 'stamped') {
       stampedCount += 1;
+      // Süreklilik: gönderdiğin ve yerine ulaşan kartların gönderildiği aylar.
+      if (isSent) sentMonths.push(String(row.sent_at || '').slice(0, 7));
+      fastestDays = Math.min(fastestDays, days);
+      slowestDays = Math.max(slowestDays, days);
       totalKm += km;
       totalDays += days;
       if (isSent) sentStamped += 1;
       else receivedStamped += 1;
 
-      const peerCity = isSent ? row.recipient_city : row.sender_city;
-      const peerCountry = (isSent ? row.recipient_country : row.sender_country || '').toUpperCase();
+      const peerCity = isSent ? row.recipient_city : fromCity;
+      const peerCountry = (isSent ? row.recipient_country : fromCountry || '').toUpperCase();
       if (peerCity) citiesSet.add(`${peerCity.toLowerCase()}|${peerCountry}`);
       if (peerCountry) countriesSet.add(peerCountry);
       if (peerCountry === 'TR' && peerCity) trCitiesSet.add(peerCity.toLowerCase());
-      if ((row.sender_country || '').toUpperCase() !== (row.recipient_country || '').toUpperCase()) {
-        internationalCount += 1;
-      }
+      if (peerCountry && peerCountry !== homeCountry) foreignCountries.add(peerCountry);
+      if (continentOf(peerCountry)) continents.add(continentOf(peerCountry));
       if ((row.thank_you_note && row.thank_you_note.trim()) || row.photo_path) {
         notesOrPhotosCount += 1;
       }
@@ -195,12 +235,15 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } =
       code: row.code,
       direction: isSent ? 'sent' : 'received',
       status: row.status,
-      peerName: isSent ? row.recipient_name : row.sender_name,
-      from: {
-        city: row.sender_city || '—',
-        country: row.sender_country || 'TR',
-        ...fromCoords,
-      },
+      // Kamuya açık duvarda, duvarı gizli olan karşı tarafın adı, şehri, ülkesi ve koordinatı döndürülmez.
+      peerName: isSent ? row.recipient_name : senderHidden ? '' : row.sender_name,
+      from: senderHidden
+        ? { city: '', country: '', lat: null, lon: null }
+        : {
+            city: fromCity || '—',
+            country: fromCountry || 'TR',
+            ...fromCoords,
+          },
       to: {
         city: row.recipient_city || '—',
         country: row.recipient_country || 'TR',
@@ -212,18 +255,33 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } =
       stampedAt: row.stamped_at,
       thankYouNote: row.thank_you_note,
       photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+      photoMine: viewerId ? isPhotoMine(row, viewerId) : false,
       isFavorite: favIds.has(row.id),
     };
   });
 
-  const stamps = computeStamps({
-    completedCount: stampedCount,
-    totalKm,
-    uniqueCities: citiesSet.size,
-    internationalCount,
-    trCitiesCount: trCitiesSet.size,
-    notesOrPhotosCount,
-  });
+  const penpals = db
+    .prepare('SELECT COUNT(*) AS n FROM penpal_matches WHERE user_a = ? OR user_b = ?')
+    .get(user.id, user.id).n;
+  const book = buildStampBook(
+    {
+      completed: stampedCount,
+      totalKm,
+      trCities: trCitiesSet.size,
+      cities: citiesSet.size,
+      countries: foreignCountries.size,
+      continents: continents.size,
+      notesOrPhotos: notesOrPhotosCount,
+      monthStreak: longestMonthStreak(sentMonths),
+      swift: stampedCount > 0 && fastestDays <= 3 ? 1 : 0,
+      longWay: slowestDays >= 30 ? 1 : 0,
+      penpals: publicView ? 0 : penpals,
+    },
+    { showOptional: !publicView && Boolean(user.penpal_open) },
+  );
+  const { stamps } = book;
+  // Yeni açılan pullar yalnızca üyenin kendi görünümünde kaydedilir; kamuya açık duvar bir şey yazmaz.
+  const freshStamps = publicView ? [] : syncEarnedStamps(db, user.id, stamps);
 
   return {
     home,
@@ -238,10 +296,28 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null } =
     },
     routes,
     stamps,
+    stampSeries: book.series,
+    nextStamp: book.next,
+    freshStamps,
   };
 }
 
 /** İsteğe bağlı base64 (data URL) kart fotoğrafını doğrular ve uploads/ klasörüne yazar. */
+/** Yüklenmiş bir fotoğraf dosyasını siler (yoksa sessizce geçer). */
+function removeCardPhoto(filename) {
+  if (!filename || !/^[a-z0-9-]+\.(jpg|png|webp)$/.test(filename)) return;
+  try {
+    unlinkSync(path.join(UPLOADS_DIR, filename));
+  } catch {
+    /* dosya zaten yok */
+  }
+}
+
+/** Fotoğrafı bu kullanıcı mı ekledi? (photo_by boşsa eski kayıt: alıcı eklemiştir.) */
+function isPhotoMine(row, userId) {
+  return Boolean(row.photo_path) && (row.photo_by ?? row.recipient_id) === userId;
+}
+
 function saveCardPhoto(dataUrl) {
   if (!dataUrl) return { ok: true, filename: null };
   const match = String(dataUrl).match(/^data:(image\/jpeg|image\/png|image\/webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -282,14 +358,46 @@ export function createAppRouter() {
   const router = express.Router();
   const db = getDb();
 
-  // IP bazlı auth hız sınırı: dakikada 10 deneme
-  const authHits = new Map();
-  const isAuthLimited = (ip) => {
+  // Hız sınırı (bellekte). Giriş için yalnızca BAŞARISIZ denemeler sayılır:
+  //  - IP başına dakikada 10 başarısız giriş,
+  //  - hesap (e-posta) başına 5 dakikada 10 başarısız giriş.
+  // Kayıt için IP başına 10 dakikada 10 deneme sayılır. Başarılı giriş, çıkış ve /auth/me sayılmaz.
+  const failHits = new Map();
+  const recentHits = (key, windowMs) => {
     const now = Date.now();
-    const recent = (authHits.get(ip) || []).filter((t) => now - t < 60_000);
-    recent.push(now);
-    authHits.set(ip, recent);
-    return recent.length > 10;
+    const recent = (failHits.get(key) || []).filter((t) => now - t < windowMs);
+    if (recent.length) failHits.set(key, recent);
+    else failHits.delete(key);
+    return recent;
+  };
+  const isOver = (key, windowMs, max) => recentHits(key, windowMs).length >= max;
+  const addHit = (key, windowMs) => {
+    const recent = recentHits(key, windowMs);
+    recent.push(Date.now());
+    failHits.set(key, recent);
+  };
+  const LOGIN_IP_WINDOW = 60_000;
+  const LOGIN_ACCT_WINDOW = 300_000;
+  const REGISTER_WINDOW = 600_000;
+  const LIMIT = 10;
+  setInterval(() => {
+    for (const key of [...failHits.keys()]) recentHits(key, 600_000);
+  }, 60_000).unref();
+
+  // Son görülme zamanını tazeler. Hesap hareketsizlik kuralıyla (auto_rested_at dolu)
+  // dinlenmeye alınmışsa tekrar aktif yapar; üyenin kendi seçtiği dinlenme korunur.
+  const touchUser = (user) => {
+    db.prepare(
+      `UPDATE users
+       SET last_seen_at = datetime('now'),
+           status = CASE WHEN status = 'resting' AND auto_rested_at IS NOT NULL THEN 'active' ELSE status END,
+           auto_rested_at = CASE WHEN status = 'resting' AND auto_rested_at IS NOT NULL THEN NULL ELSE auto_rested_at END
+       WHERE id = ?`,
+    ).run(user.id);
+    if (user.status === 'resting' && user.auto_rested_at) {
+      user.status = 'active';
+      user.auto_rested_at = null;
+    }
   };
 
   // Oturum çözümleme ara katmanı
@@ -309,7 +417,7 @@ export function createAppRouter() {
 
     if (session) {
       req.user = session;
-      db.prepare("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?").run(session.id);
+      touchUser(session);
     }
     next();
   });
@@ -331,7 +439,10 @@ export function createAppRouter() {
   /* -------------------- Kimlik Doğrulama (E-posta + Şifre) -------------------- */
 
   router.post('/auth/register', express.json({ limit: '5kb' }), (req, res) => {
-    if (isAuthLimited(req.ip)) return res.status(429).json({ error: 'rate_limited' });
+    if (isOver(`reg:${req.ip}`, REGISTER_WINDOW, LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    addHit(`reg:${req.ip}`, REGISTER_WINDOW);
 
     const email = String(req.body?.email || '')
       .trim()
@@ -366,22 +477,30 @@ export function createAppRouter() {
   });
 
   router.post('/auth/login', express.json({ limit: '5kb' }), (req, res) => {
-    if (isAuthLimited(req.ip)) return res.status(429).json({ error: 'rate_limited' });
-
     const email = String(req.body?.email || '')
       .trim()
       .toLowerCase();
     const password = String(req.body?.password || '');
 
-    if (!EMAIL_RE.test(email) || !password) {
+    if (email.length > 254 || !EMAIL_RE.test(email) || !password) {
       return res.status(400).json({ error: 'invalid_credentials' });
+    }
+
+    const ipKey = `login-ip:${req.ip}`;
+    const acctKey = `login-acct:${email}`;
+    if (isOver(ipKey, LOGIN_IP_WINDOW, LIMIT) || isOver(acctKey, LOGIN_ACCT_WINDOW, LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
     }
 
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
     if (!user || user.is_demo || !verifyPassword(password, user.password_hash)) {
+      addHit(ipKey, LOGIN_IP_WINDOW);
+      addHit(acctKey, LOGIN_ACCT_WINDOW);
       return res.status(401).json({ error: 'invalid_credentials' });
     }
 
+    // Girişte son görülme tazelenir; hareketsizlikten dinlenmeye alınmış hesap geri açılır.
+    touchUser(user);
     createSession(res, user.id);
     return res.json({ ok: true, user: serializeUser(db, user) });
   });
@@ -421,9 +540,14 @@ export function createAppRouter() {
     const status = body.status === 'resting' ? 'resting' : 'active';
     const matchScope = body.matchScope === 'domestic' ? 'domestic' : 'any';
     const salonPublic = body.salonPublic === false ? 0 : 1;
+    const travelCity = cleanText(body.travelCity, 80);
+    const travelCountry = travelCity ? cleanText(body.travelCountry, 10).toUpperCase() || country : '';
 
     if (displayName.length < 2) return res.status(400).json({ error: 'displayName' });
     if (city.length < 2) return res.status(400).json({ error: 'city' });
+    // Ülke iki harfli ISO kodu olmalı; "Türkiye" gibi serbest yazı yurt içi eşleşmesini bozar.
+    if (!/^[A-Z]{2}$/.test(country)) return res.status(400).json({ error: 'country' });
+    if (travelCountry && !/^[A-Z]{2}$/.test(travelCountry)) return res.status(400).json({ error: 'country' });
 
     const addr = body.address ?? {};
     const cleanAddr = {
@@ -444,7 +568,9 @@ export function createAppRouter() {
       db.prepare(`
         UPDATE users
         SET display_name = ?, city = ?, country = ?, languages = ?,
-            bio = ?, tastes = ?, status = ?, match_scope = ?, salon_public = ?
+            bio = ?, tastes = ?, status = ?, match_scope = ?, salon_public = ?,
+            travel_city = ?, travel_country = ?,
+            auto_rested_at = NULL -- durumu üye kendisi belirledi
         WHERE id = ?
       `).run(
         displayName,
@@ -456,6 +582,8 @@ export function createAppRouter() {
         status,
         matchScope,
         salonPublic,
+        travelCity,
+        travelCountry,
         req.user.id,
       );
 
@@ -509,6 +637,8 @@ export function createAppRouter() {
       id: row.id,
       code: row.code,
       status: row.status,
+      originCity: row.origin_city || req.user.city,
+      originCountry: row.origin_country || req.user.country,
       sentAt: row.sent_at,
       daysElapsed: daysBetween(row.sent_at),
       expiryDays: EXPIRY_DAYS,
@@ -527,6 +657,10 @@ export function createAppRouter() {
 
     return res.json({
       profileReady: isProfileReady(db, req.user),
+      assets: { deskTop: optionalAsset('desk-top.jpg') },
+      travelMode: req.user.travel_city
+        ? { city: req.user.travel_city, country: req.user.travel_country || req.user.country }
+        : null,
       slots: { used: traveling.length, limit },
       stats: {
         sentStamped: Number(stats.sentStamped || 0),
@@ -566,11 +700,16 @@ export function createAppRouter() {
       photoPath: saved.filename,
     });
 
+    // Kart damgalanamadıysa ya da kartta zaten fotoğraf varsa yeni yükleme kullanılmaz.
+    if (saved.filename && (result.error || result.stamped.photoKept)) {
+      removeCardPhoto(saved.filename);
+    }
+
     if (result.error) {
       const status =
         result.error === 'not_found'
           ? 404
-          : result.error === 'not_recipient'
+          : result.error === 'not_recipient' || result.error === 'own_card'
             ? 403
             : result.error === 'already_stamped'
               ? 409
@@ -634,6 +773,7 @@ export function createAppRouter() {
         travelDays: daysBetween(row.sent_at, row.stamped_at || undefined),
         thankYouNote: row.thank_you_note,
         photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+        photoMine: isPhotoMine(row, req.user.id),
         isFavorite: favIds.has(row.id),
       }));
 
@@ -660,6 +800,7 @@ export function createAppRouter() {
         travelDays: row.stamped_at ? daysBetween(row.sent_at, row.stamped_at) : daysBetween(row.sent_at),
         thankYouNote: row.thank_you_note,
         photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+        photoMine: isPhotoMine(row, req.user.id),
         isFavorite: favIds.has(row.id),
       }));
 
@@ -685,9 +826,9 @@ export function createAppRouter() {
 
     if (!card) return res.status(404).json({ error: 'not_found' });
     const isOwner = card.sender_id === req.user.id || card.recipient_id === req.user.id;
-    const isPublicStamped =
-      card.status === 'stamped' && (card.sender_public === 1 || card.recipient_public === 1);
-    if (!isOwner && !isPublicStamped) {
+    // Yalnızca ulaşmış (damgalanmış) kartlar favorilenebilir; yoldaki kart alıcıya görünmez.
+    const isPublicStamped = card.sender_public === 1 || card.recipient_public === 1;
+    if (card.status !== 'stamped' || (!isOwner && !isPublicStamped)) {
       return res.status(403).json({ error: 'forbidden' });
     }
 
@@ -739,6 +880,8 @@ export function createAppRouter() {
     const atlas = buildAtlasData(db, owner, {
       includeTraveling: false,
       viewerId: req.user?.id || null,
+      // Sahibi kendi duvarına bakmıyorsa karşı tarafın gizliliği korunur.
+      publicView: !isSelf,
     });
 
     // Kamuya açık sergide e-posta ve fiziksel adres ASLA dönülmez.
@@ -756,6 +899,234 @@ export function createAppRouter() {
       ...atlas,
     });
   });
+
+  /* -------------------- Topluluk Galerisi & Temalar -------------------- */
+
+  router.get('/gallery', (req, res) => {
+    reconcileExpired(db);
+
+    // Gizlilik kuralı: kart yalnızca ALICININ duvarı açıksa sergilenir (not ve fotoğraf alıcıya aittir).
+    // Gönderenin duvarı kapalıysa adı, kullanıcı adı, çıkış şehri ve ülkesi döndürülmez.
+    const rows = db
+      .prepare(
+        `SELECT c.*,
+                s.handle AS sender_handle, s.display_name AS sender_name,
+                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
+                r.handle AS recipient_handle, r.display_name AS recipient_name,
+                r.city AS recipient_city, r.country AS recipient_country
+         FROM cards c
+         INNER JOIN users s ON s.id = c.sender_id
+         INNER JOIN users r ON r.id = c.recipient_id
+         WHERE c.status = 'stamped'
+           AND r.salon_public = 1
+         ORDER BY c.stamped_at DESC
+         LIMIT 24`,
+      )
+      .all();
+
+    const cards = rows.map((row) => {
+      const fromCity = row.origin_city || row.sender_city;
+      const fromCountry = row.origin_country || row.sender_country;
+      const senderPublic = row.sender_public === 1;
+      return {
+        id: row.id,
+        code: row.code,
+        fromCity: senderPublic ? fromCity : '',
+        fromCountry: senderPublic ? fromCountry : '',
+        toCity: row.recipient_city,
+        toCountry: row.recipient_country,
+        senderName: senderPublic ? row.sender_name : null,
+        senderHandle: senderPublic ? row.sender_handle : null,
+        recipientName: row.recipient_name,
+        recipientHandle: row.recipient_handle,
+        distanceKm: distanceKm(
+          resolveCityCoords(fromCity, fromCountry),
+          resolveCityCoords(row.recipient_city, row.recipient_country),
+        ),
+        travelDays: daysBetween(row.sent_at, row.stamped_at || undefined),
+        stampedAt: row.stamped_at,
+        thankYouNote: row.thank_you_note,
+        photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+      };
+    });
+
+    return res.json({
+      assets: {
+        wall: optionalAsset('gallery-wall.jpg'),
+        postcardBack: optionalAsset('postcard-back.jpg'),
+      },
+      cards,
+    });
+  });
+
+  /* -------------------- Güvenlik & Moderasyon Bildirimi -------------------- */
+
+  const REPORT_REASONS = new Set(['address_visible', 'inappropriate', 'spam', 'other']);
+
+  // Karta fotoğraf ekleme: gönderen her zaman, alıcı kart damgalandıktan sonra.
+  // Kart başına tek fotoğraf; ilk ekleyenin fotoğrafı kalır, yalnızca o değiştirebilir.
+  const photoCardFor = (req) => {
+    const cardId = Number(req.params.id);
+    if (!Number.isInteger(cardId) || cardId <= 0) return { status: 400, error: 'invalid_id' };
+    const card = db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId);
+    if (!card) return { status: 404, error: 'not_found' };
+    const isSender = card.sender_id === req.user.id;
+    const isRecipient = card.recipient_id === req.user.id && card.status === 'stamped';
+    if (!isSender && !isRecipient) return { status: 403, error: 'forbidden' };
+    if (card.photo_path && !isPhotoMine(card, req.user.id)) return { status: 409, error: 'photo_exists' };
+    return { card };
+  };
+
+  router.put('/cards/:id/photo', requireAuth, express.json({ limit: '2mb' }), (req, res) => {
+    const found = photoCardFor(req);
+    if (found.error) return res.status(found.status).json({ error: found.error });
+
+    const saved = saveCardPhoto(req.body?.photoDataUrl);
+    if (!saved.ok) return res.status(400).json({ error: saved.error });
+    if (!saved.filename) return res.status(400).json({ error: 'invalid_image' });
+
+    db.prepare('UPDATE cards SET photo_path = ?, photo_by = ? WHERE id = ?').run(
+      saved.filename,
+      req.user.id,
+      found.card.id,
+    );
+    removeCardPhoto(found.card.photo_path);
+    return res.json({ ok: true, photoUrl: `/uploads/${saved.filename}`, photoMine: true });
+  });
+
+  router.delete('/cards/:id/photo', requireAuth, (req, res) => {
+    const found = photoCardFor(req);
+    if (found.error) return res.status(found.status).json({ error: found.error });
+    if (!found.card.photo_path) return res.json({ ok: true, photoUrl: null, photoMine: false });
+
+    db.prepare('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = ?').run(found.card.id);
+    removeCardPhoto(found.card.photo_path);
+    return res.json({ ok: true, photoUrl: null, photoMine: false });
+  });
+
+  router.post('/reports', requireAuth, express.json({ limit: '5kb' }), (req, res) => {
+    const cardId = Number(req.body?.cardId);
+    const reason = String(req.body?.reason || '').trim();
+    const details = cleanText(req.body?.details, 400);
+
+    if (!Number.isInteger(cardId) || cardId <= 0) {
+      return res.status(400).json({ error: 'invalid_card' });
+    }
+    if (!REPORT_REASONS.has(reason)) {
+      return res.status(400).json({ error: 'invalid_reason' });
+    }
+
+    const card = db
+      .prepare('SELECT id, sender_id, recipient_id, status, photo_path FROM cards WHERE id = ?')
+      .get(cardId);
+    if (!card) return res.status(404).json({ error: 'not_found' });
+    // Yoldaki kart yalnızca taraflarına görünür; başkası onu bildiremez.
+    const isPartyOfCard = card.sender_id === req.user.id || card.recipient_id === req.user.id;
+    if (card.status !== 'stamped' && !isPartyOfCard) return res.status(404).json({ error: 'not_found' });
+
+    db.prepare(`
+      INSERT INTO card_reports (reporter_id, card_id, reason, details)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(reporter_id, card_id) DO UPDATE SET
+        reason = excluded.reason,
+        details = excluded.details
+    `).run(req.user.id, cardId, reason, details);
+
+    // Kartın alıcısı veya göndericisi "adres yüzü görünüyor" bildirirse fotoğrafı anında gizle.
+    const isParty = card.sender_id === req.user.id || card.recipient_id === req.user.id;
+    let photoHidden = false;
+    if (reason === 'address_visible' && isParty) {
+      db.prepare('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = ?').run(cardId);
+      // Dosya da silinir; yoksa adresi bilen herkes /uploads yolundan fotoğrafa ulaşmaya devam eder.
+      removeCardPhoto(card.photo_path);
+      photoHidden = true;
+    }
+
+    return res.status(201).json({ ok: true, photoHidden });
+  });
+
+  /* -------------------- Pul Defteri -------------------- */
+
+  // Sıradaki hedef ve üyenin henüz görmediği yeni pullar (kazanma anı için).
+  router.get('/stamps', requireAuth, (req, res) => {
+    reconcileExpired(db);
+    const data = buildAtlasData(db, req.user, { viewerId: req.user.id });
+    return res.json({ series: data.stampSeries, next: data.nextStamp, fresh: data.freshStamps });
+  });
+
+  router.post('/stamps/seen', requireAuth, (req, res) => {
+    markStampsSeen(db, req.user.id);
+    return res.json({ ok: true });
+  });
+
+  /* -------------------- Mektup arkadaşlığı (isteğe bağlı) -------------------- */
+
+  const PENPAL_STATUS = {
+    not_found: 404,
+    unavailable: 409,
+    pending_limit: 429,
+    weekly_limit: 429,
+  };
+  // Mektup işlemlerini çalıştırır, kural hatalarını { error } olarak döndürür,
+  // başarıda güncel genel görünümü (ve üyeyi) yollar.
+  const penpalAction = (handler) => (req, res) => {
+    try {
+      handler(req);
+    } catch (err) {
+      if (!isPenpalError(err)) throw err;
+      return res.status(PENPAL_STATUS[err.code] || 400).json({ error: err.code });
+    }
+    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    return res.json({ ok: true, user: serializeUser(db, fresh), ...penpalOverview(db, fresh) });
+  };
+  const penpalJson = express.json({ limit: '8kb' });
+
+  router.get('/penpals', requireAuth, (req, res) => res.json(penpalOverview(db, req.user)));
+
+  router.put(
+    '/penpals/settings',
+    requireAuth,
+    penpalJson,
+    penpalAction((req) => savePenpalSettings(db, req.user, req.body ?? {})),
+  );
+
+  router.post(
+    '/penpals/requests',
+    requireAuth,
+    penpalJson,
+    penpalAction((req) => sendPenpalRequest(db, req.user, Number(req.body?.userId), req.body?.note)),
+  );
+
+  router.post(
+    '/penpals/requests/:id/accept',
+    requireAuth,
+    penpalAction((req) => acceptPenpalRequest(db, req.user, Number(req.params.id))),
+  );
+
+  router.post(
+    '/penpals/requests/:id/pass',
+    requireAuth,
+    penpalAction((req) => passPenpalRequest(db, req.user, Number(req.params.id))),
+  );
+
+  router.post(
+    '/penpals/matches/:id/close',
+    requireAuth,
+    penpalAction((req) => closePenpalMatch(db, req.user, Number(req.params.id))),
+  );
+
+  router.post(
+    '/penpals/block',
+    requireAuth,
+    penpalJson,
+    penpalAction((req) =>
+      blockPenpal(db, req.user, Number(req.body?.userId), {
+        report: req.body?.report === true,
+        reason: String(req.body?.reason || ''),
+        details: cleanText(req.body?.details, 400),
+      }),
+    ),
+  );
 
   /* -------------------- Geliştirme Yardımcısı: Örnek Gelen Kart -------------------- */
 

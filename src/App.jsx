@@ -11,8 +11,10 @@ import AppShell from './components/AppShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DeskPage from './pages/DeskPage.jsx';
 import StampPage from './pages/StampPage.jsx';
-import AtlasPage from './pages/AtlasPage.jsx';
+import CardsPage from './pages/CardsPage.jsx';
+import GalleryPage from './pages/GalleryPage.jsx';
 import LedgerPage from './pages/LedgerPage.jsx';
+import PenpalsPage from './pages/PenpalsPage.jsx';
 import SalonPage from './pages/SalonPage.jsx';
 import { useLenis } from './hooks/useLenis.js';
 import { ui, verses } from './content/verses.js';
@@ -22,7 +24,20 @@ import { apiRequest } from './lib/api.js';
 
 const LANG_KEY = 'sentbyiris.lang';
 const LANGS = ['tr', 'en'];
-const APP_ROUTES = new Set(['/login', '/desk', '/stamp', '/atlas', '/ledger']);
+// '/atlas' ve '/ledger' eski adresler: Kartlarım'ın harita sekmesine ve Profil'e açılır.
+const APP_ROUTES = new Set([
+  '/login',
+  '/desk',
+  '/stamp',
+  '/cards',
+  '/atlas',
+  '/album',
+  '/gallery',
+  '/penpals',
+  '/profile',
+  '/settings',
+  '/ledger',
+]);
 
 function salonHandleOf(pathname) {
   const match = pathname.match(/^\/@([a-zA-Z0-9_-]{2,40})\/?$/);
@@ -41,7 +56,7 @@ function initialLang() {
 
 function LandingPage({ lang, setLang, onNavigate }) {
   const t = ui[lang];
-  const deskLabel = appCopy[lang].nav.desk;
+  const accountLabel = appCopy[lang].nav.account;
 
   useLenis();
 
@@ -67,13 +82,13 @@ function LandingPage({ lang, setLang, onNavigate }) {
         </div>
         <a
           className="desk-link"
-          href="/desk"
+          href="/login"
           onClick={(e) => {
             e.preventDefault();
-            onNavigate('/desk');
+            onNavigate('/login');
           }}
         >
-          {deskLabel}
+          {accountLabel}
         </a>
         <JoinButton label={t.join} />
       </header>
@@ -175,17 +190,29 @@ export default function App() {
   let content = null;
   if (salonHandle) {
     content = <SalonPage handle={salonHandle} lang={lang} onNavigate={navigate} />;
+  } else if (path === '/gallery') {
+    content = <GalleryPage lang={lang} user={auth.user} onNavigate={navigate} />;
   } else if (!auth.loaded) {
     content = <p className="iris-lead">…</p>;
   } else if (!auth.user) {
     content = <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} />;
   } else if (path === '/stamp') {
     content = <StampPage lang={lang} devMode={auth.devMode} />;
-  } else if (path === '/atlas') {
-    content = <AtlasPage lang={lang} />;
-  } else if (path === '/ledger') {
+  } else if (path === '/cards' || path === '/atlas' || path === '/album') {
+    const cardsTab = path === '/atlas' ? 'map' : path === '/album' ? 'stamps' : 'sent';
+    content = <CardsPage key={path} lang={lang} initialTab={cardsTab} />;
+  } else if (path === '/penpals') {
+    content = (
+      <PenpalsPage
+        lang={lang}
+        onUserUpdated={(user) => setAuth((curr) => ({ ...curr, user }))}
+        onNavigate={navigate}
+      />
+    );
+  } else if (path === '/profile' || path === '/settings' || path === '/ledger') {
     content = (
       <LedgerPage
+        view={path === '/settings' ? 'settings' : 'profile'}
         lang={lang}
         user={auth.user}
         onUserUpdated={(user) => setAuth((curr) => ({ ...curr, user }))}

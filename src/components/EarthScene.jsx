@@ -17,8 +17,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
  * Tablo ekrana "cover" ile kırpıldığı için ekrandaki yeri kod hesaplar;
  * böylece zarf her ekran oranında masanın üstünde kalır.
  * ------------------------------------------------------------------ */
-export const LETTER_START = { x: '71.7%', y: '63.5%' };
-export const LETTER_WIDTH = '5vw';
+export const LETTER_START = { x: '77.2%', y: '60.6%' };
+export const LETTER_WIDTH = '3.6vw';
 export const LETTER_WIDTH_MOBILE = '12vw';
 
 /* Zamanlama: bölümün kaydırma ilerlemesi cinsinden (0 = baş, 1 = son). */

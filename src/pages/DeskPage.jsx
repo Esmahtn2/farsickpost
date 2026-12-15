@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
+import StampNews from '../components/StampNews.jsx';
 import { apiRequest } from '../lib/api.js';
+import '../styles/desk.css';
 
 function formatAddress(addr) {
   if (!addr) return '';
@@ -31,57 +33,50 @@ function EnvelopeDetails({ card, lang, t }) {
   };
 
   return (
-    <div className="envelope-box">
-      <div className="iris-form" style={{ gap: '1rem' }}>
-        <div>
-          <span className="desk-stat__label">{t.codeLabel}</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem', marginTop: '0.45rem' }}>
-            <span className="iris-code-pill">{card.code}</span>
-            <button
-              type="button"
-              className="iris-ghost-btn"
-              onClick={() => copy('code', card.code)}
-            >
+    <div className="desk-sheet__body">
+      <div className="desk-sheet__col">
+        <div className="desk-sheet__part">
+          <span className="desk-label">{t.codeLabel}</span>
+          <div className="desk-sheet__row">
+            <span className="desk-code">{card.code}</span>
+            <button type="button" className="iris-ghost-btn" onClick={() => copy('code', card.code)}>
               {copiedField === 'code' ? t.copied : t.copyCode}
             </button>
           </div>
         </div>
 
-        <div>
-          <span className="desk-stat__label">{t.addressLabel}</span>
-          <address className="address-sheet">{addrText}</address>
-          <div style={{ marginTop: '0.55rem' }}>
-            <button
-              type="button"
-              className="iris-ghost-btn"
-              onClick={() => copy('addr', addrText)}
-            >
+        <div className="desk-sheet__part">
+          <span className="desk-label">{t.addressLabel}</span>
+          <address className="desk-address">{addrText}</address>
+          <div className="desk-sheet__row">
+            <button type="button" className="iris-ghost-btn" onClick={() => copy('addr', addrText)}>
               {copiedField === 'addr' ? t.copied : t.copyAddress}
             </button>
           </div>
         </div>
       </div>
 
-      <div className="iris-form" style={{ gap: '1rem', alignContent: 'start' }}>
-        <div>
-          <span className="desk-stat__label">{t.tastesLabel}</span>
-          <p style={{ margin: '0.35rem 0 0', fontSize: '1.15rem', fontStyle: 'italic' }}>
-            {card.recipient.displayName} · {card.recipient.city}, {card.recipient.country}
+      <div className="desk-sheet__col">
+        <div className="desk-sheet__part">
+          <span className="desk-label">{t.tastesLabel}</span>
+          <p className="desk-peer">
+            <span className="desk-peer__name">{card.recipient.displayName}</span>
+            <span className="desk-peer__place">
+              {card.recipient.city}, {card.recipient.country}
+            </span>
           </p>
           {card.recipient.languages && (
             <p className="iris-hint">
               {t.languagesLabel}: {card.recipient.languages}
             </p>
           )}
-          {card.recipient.bio && <p style={{ margin: '0.55rem 0 0' }}>{card.recipient.bio}</p>}
-          {card.recipient.tastes && (
-            <p style={{ margin: '0.45rem 0 0', opacity: 0.85 }}>{card.recipient.tastes}</p>
-          )}
+          {card.recipient.bio && <p className="desk-peer__bio">{card.recipient.bio}</p>}
+          {card.recipient.tastes && <p className="desk-peer__tastes">{card.recipient.tastes}</p>}
         </div>
 
         {promptText && (
-          <div>
-            <span className="desk-stat__label">{t.promptLabel}</span>
+          <div className="desk-sheet__part">
+            <span className="desk-label">{t.promptLabel}</span>
             <blockquote className="prompt-quote">“{promptText}”</blockquote>
           </div>
         )}
@@ -95,6 +90,8 @@ export default function DeskPage({ lang, onNavigate }) {
   const [desk, setDesk] = useState(null);
   const [freshCard, setFreshCard] = useState(null);
   const [openId, setOpenId] = useState(null);
+  // Açık kâğıt nerede dursun: zarfın altında (yeni açıldı) ya da fişlerin altında
+  const [sheetSpot, setSheetSpot] = useState('envelope');
   const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState('');
 
@@ -116,6 +113,7 @@ export default function DeskPage({ lang, onNavigate }) {
     if (res.ok) {
       setFreshCard(res.data.card);
       setOpenId(res.data.card.id);
+      setSheetSpot('envelope');
       loadDesk();
       return;
     }
@@ -124,130 +122,150 @@ export default function DeskPage({ lang, onNavigate }) {
     if (code === 'slot_limit') setError(t.slotFull);
     else if (code === 'no_recipients') setError(t.noRecipients);
     else if (code === 'profile_incomplete') onNavigate('/ledger?welcome=1');
-    else setError(t.noRecipients);
+    else setError(t.drawError);
   };
 
   if (!desk) {
     return (
-      <section>
-        <p className="iris-lead">…</p>
+      <section className="desk-room" aria-busy="true">
+        <div className="desk-inner">
+          <p className="desk-intro__lead">…</p>
+        </div>
       </section>
     );
   }
 
   const slotFull = desk.slots.used >= desk.slots.limit;
+  const deskTop = desk.assets?.deskTop || null;
+  const openCard =
+    freshCard && openId === freshCard.id
+      ? freshCard
+      : desk.traveling.find((card) => card.id === openId) || null;
+  const envelopeLine = drawing ? t.drawing : slotFull ? t.slotFull : t.envelopeHint;
+
+  const sheet = openCard && (
+    <article className="desk-sheet" key={openCard.id}>
+      <h2 className="desk-sheet__title">{t.sheetTitle(openCard.recipient.displayName)}</h2>
+      <EnvelopeDetails card={openCard} lang={lang} t={t} />
+    </article>
+  );
 
   return (
-    <section>
-      <header className="iris-page-head">
-        <p className="iris-eyebrow">{t.eyebrow}</p>
-        <h1 className="iris-title">{t.title}</h1>
-        <p className="iris-lead">{t.lead}</p>
-      </header>
+    <section
+      className={deskTop ? 'desk-room has-photo' : 'desk-room'}
+      style={deskTop ? { '--desk-photo': `url(${deskTop})` } : undefined}
+    >
+      <div className="desk-inner">
+        {/* Masa: ortada zarf, kenarlarında bırakılmış iki kâğıt */}
+        <div className="desk-scene">
+          <header className="desk-intro">
+            <h1 className="desk-intro__title">{t.title}</h1>
+            <p className="desk-intro__lead">{t.lead}</p>
+          </header>
 
-      <div className="desk-stats">
-        <div className="desk-stat">
-          <span className="desk-stat__label">{t.slotsLabel}</span>
-          <span className="desk-stat__value">
-            {desk.slots.used} / {desk.slots.limit}
-          </span>
-        </div>
-        <div className="desk-stat">
-          <span className="desk-stat__label">{t.sentCount}</span>
-          <span className="desk-stat__value">{desk.stats.sentStamped}</span>
-        </div>
-        <div className="desk-stat">
-          <span className="desk-stat__label">{t.receivedCount}</span>
-          <span className="desk-stat__value">{desk.stats.receivedStamped}</span>
-        </div>
-        <div className="desk-stat">
-          <span className="desk-stat__label">{t.incomingCount}</span>
-          <span className="desk-stat__value">{desk.stats.incomingTraveling}</span>
-        </div>
-      </div>
-
-      {!desk.profileReady ? (
-        <div className="stationery-card stationery-card--accent">
-          <h2 className="iris-title" style={{ fontSize: '1.65rem' }}>
-            {t.profileBannerTitle}
-          </h2>
-          <p className="iris-lead" style={{ fontSize: '1.04rem', marginBottom: '1.25rem' }}>
-            {t.profileBannerBody}
-          </p>
-          <button type="button" className="iris-btn" onClick={() => onNavigate('/ledger?welcome=1')}>
-            {t.goToLedger}
-          </button>
-        </div>
-      ) : (
-        <div className="stationery-card stationery-card--accent">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-            <div>
-              {freshCard && (
-                <p className="iris-eyebrow" style={{ marginBottom: '0.2rem' }}>
-                  {t.newEnvelopeTitle}
-                </p>
-              )}
-              <button
-                type="button"
-                className="iris-btn"
-                disabled={drawing || slotFull}
-                onClick={onDraw}
-              >
-                {drawing ? t.drawing : t.drawBtn}
+          {!desk.profileReady ? (
+            <div className="desk-note">
+              <h2 className="desk-note__title">{t.profileBannerTitle}</h2>
+              <p>{t.profileBannerBody}</p>
+              <button type="button" className="iris-btn" onClick={() => onNavigate('/ledger?welcome=1')}>
+                {t.goToLedger}
               </button>
             </div>
-            {slotFull && <p className="iris-hint">{t.slotFull}</p>}
-          </div>
+          ) : (
+            <div className="desk-envelope">
+              <button
+                type="button"
+                className={drawing ? 'desk-envelope__btn is-drawing' : 'desk-envelope__btn'}
+                disabled={drawing || slotFull}
+                aria-label={t.drawBtn}
+                onClick={onDraw}
+              >
+                <img src="/assets/letter.png" width="640" height="386" alt="" />
+              </button>
 
-          {error && (
-            <p className="iris-error" style={{ marginTop: '0.9rem' }}>
-              {error}
-            </p>
+              <p className="desk-envelope__line" aria-live="polite">
+                {envelopeLine}
+              </p>
+
+              {error && <p className="desk-envelope__error">{error}</p>}
+            </div>
           )}
 
-          {freshCard && <EnvelopeDetails card={freshCard} lang={lang} t={t} />}
+          {/* Sayılar: masanın kenarındaki çizgili defter yaprağı */}
+          <dl className="desk-ledger" aria-label={t.ledgerTitle}>
+            <div>
+              <dt>{t.slotsLabel}</dt>
+              <dd>
+                {desk.slots.used} / {desk.slots.limit}
+              </dd>
+            </div>
+            <div>
+              <dt>{t.sentCount}</dt>
+              <dd>{desk.stats.sentStamped}</dd>
+            </div>
+            <div>
+              <dt>{t.receivedCount}</dt>
+              <dd>{desk.stats.receivedStamped}</dd>
+            </div>
+            <div>
+              <dt>{t.incomingCount}</dt>
+              <dd>{desk.stats.incomingTraveling}</dd>
+            </div>
+          </dl>
+
+          <StampNews lang={lang} onOpen={() => onNavigate('/album')} />
         </div>
-      )}
 
-      <div style={{ marginTop: '2.4rem' }}>
-        <h2 className="iris-title" style={{ fontSize: '1.75rem' }}>
-          {t.travelingTitle}
-        </h2>
-
-        {desk.traveling.length === 0 ? (
-          <p className="iris-hint" style={{ marginTop: '0.6rem' }}>
-            {t.travelingEmpty}
+        {desk.travelMode && (
+          <p className="desk-tag">
+            <span>{t.travelBanner(desk.travelMode.city, desk.travelMode.country)}</span>
+            <button type="button" onClick={() => onNavigate('/ledger')}>
+              {t.travelEdit}
+            </button>
           </p>
-        ) : (
-          <div className="travel-list">
-            {desk.traveling.map((card) => {
-              const expanded = openId === card.id;
-              return (
-                <article className="travel-row" key={card.id}>
-                  <div className="travel-row__head">
-                    <div className="travel-row__meta">
-                      <span className="travel-row__code">{card.code}</span>
-                      <span className="travel-row__peer">
-                        {card.recipient.displayName} — {card.recipient.city}, {card.recipient.country}
-                      </span>
-                      <span className="travel-row__days">
-                        {t.daysOnRoad(card.daysElapsed, card.expiryDays)}
-                      </span>
-                    </div>
+        )}
+
+        {/* Yeni açılan zarfın içinden çıkan kâğıt */}
+        {sheetSpot === 'envelope' && sheet}
+
+        <div className="desk-road">
+          <h2 className="desk-road__title">{t.travelingTitle}</h2>
+
+          {desk.traveling.length === 0 ? (
+            <p className="desk-road__empty">{t.travelingEmpty}</p>
+          ) : (
+            <ul className="desk-slips">
+              {desk.traveling.map((card) => {
+                const expanded = openId === card.id;
+                const progress = Math.min(1, card.daysElapsed / card.expiryDays);
+                return (
+                  <li key={card.id}>
                     <button
                       type="button"
-                      className="iris-ghost-btn"
-                      onClick={() => setOpenId(expanded ? null : card.id)}
+                      className={expanded ? 'desk-slip is-open' : 'desk-slip'}
+                      aria-expanded={expanded}
+                      onClick={() => {
+                        setOpenId(expanded ? null : card.id);
+                        setSheetSpot('road');
+                      }}
                     >
-                      {expanded ? t.hideEnvelope : t.showEnvelope}
+                      <span className="desk-slip__code">{card.code}</span>
+                      <span className="desk-slip__peer">{card.recipient.displayName}</span>
+                      <span className="desk-slip__city">
+                        {card.recipient.city}, {card.recipient.country}
+                      </span>
+                      <span className="desk-slip__road" style={{ '--progress': progress }} aria-hidden="true" />
+                      <span className="desk-slip__day">{t.slipDay(card.daysElapsed)}</span>
                     </button>
-                  </div>
-                  {expanded && <EnvelopeDetails card={card} lang={lang} t={t} />}
-                </article>
-              );
-            })}
-          </div>
-        )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {/* Yoldaki bir fiş açıldığında kâğıt fişlerin hemen altına çıkar */}
+          {sheetSpot === 'road' && sheet}
+        </div>
       </div>
     </section>
   );

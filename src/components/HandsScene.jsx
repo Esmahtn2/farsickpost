@@ -17,8 +17,8 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
  * Rotanın iki ucu, TABLONUN kendi yüzdesiyle (ekranın değil): tablo ekrana
  * nasıl yerleşirse yerleşsin çizgi ellerin üstünde kalır.
  * ------------------------------------------------------------------ */
-export const HAND_RIGHT = { x: '83%', y: '70.5%' }; // rotanın başladığı yer (tablo yüzdesi)
-export const HAND_LEFT = { x: '13.5%', y: '80%' }; // rotanın bittiği yer
+export const HAND_RIGHT = { x: '66%', y: '54.5%' }; // rotanın başladığı yer (tablo yüzdesi)
+export const HAND_LEFT = { x: '27%', y: '72%' }; // rotanın bittiği yer
 export const ROUTE_LIFT = 46; // kavisin kontrol noktaları uçların ne kadar üstünde (tablo yüksekliğinin %'si)
 
 /* Zamanlama: bölümün kaydırma ilerlemesi cinsinden (0 = baş, 1 = son). */

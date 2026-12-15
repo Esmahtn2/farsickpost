@@ -6,7 +6,8 @@ import VerseBlock from './VerseBlock.jsx';
 import RainbowGlint from './RainbowGlint.jsx';
 import GrainOverlay from './GrainOverlay.jsx';
 import { hideLines, writeLines } from './inkReveal.js';
-import { PAINTINGS, srcSetOf } from '../content/paintings.js';
+import { createFrameSequence } from './frameSequence.js';
+import { MOBILE_QUERY, PAINTINGS, srcSetOf } from '../content/paintings.js';
 import { stageStore } from '../stage/stageStore.js';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
@@ -27,7 +28,12 @@ export const TIMING = {
 
 // İlk ekrandaki "nefes": ölçek 1.00 → 1.03, tek yön 12 sn, gidip gelir.
 // origin: ölçeğin merkezi, tablonun [x, y] oranı (kadının olduğu yer).
-const BREATH = { scale: 1.03, seconds: 12, untilProgress: 0.12, origin: [0.78, 0.12] };
+const BREATH = { scale: 1.03, seconds: 12, untilProgress: 0.12, origin: [0.74, 0.2] };
+
+/* Film (yalnızca telefonda): İris'ten kumsala inen dikey video, kare dizisi
+ * olarak. Kaydırmanın 0-end aralığında oynar, sonra tabloya çözülür ki
+ * sonraki sahneye geçiş tablonun son karesinden yapılsın. */
+export const FILM = { base: '/assets/seq/descent-m', count: 91, end: 0.9 };
 
 const PAINTING = PAINTINGS.descent;
 
@@ -79,6 +85,22 @@ export default function DescentScene({ verses, hero, mode }) {
           gsap.ticker.add(syncScale);
         }
 
+        // Telefonda film: kareler hazır olunca tablonun üstünü kaplar.
+        const film = section.querySelector('.descent__film');
+        const filmState = { t: 0 };
+        const sequence = window.matchMedia(MOBILE_QUERY).matches
+          ? createFrameSequence({
+              base: FILM.base,
+              count: FILM.count,
+              canvas: film,
+              onReady: () => {
+                section.classList.add('has-film');
+                sequence.draw(filmState.t);
+              },
+            })
+          : null;
+        sequence?.load();
+
         let breathAway = false;
         let breathReset = null;
 
@@ -122,6 +144,16 @@ export default function DescentScene({ verses, hero, mode }) {
           tl.fromTo(stageStore, { offsetA: 0, panA: 1 }, { offsetA: 1, panA: 0, duration: 1 }, 0);
         }
 
+        if (sequence) {
+          tl.fromTo(
+            filmState,
+            { t: 0 },
+            { t: 1, duration: FILM.end, onUpdate: () => sequence.draw(filmState.t) },
+            0,
+          );
+          tl.fromTo(film, { autoAlpha: 1 }, { autoAlpha: 0, duration: 1 - FILM.end }, FILM.end);
+        }
+
         // Açılış başlığı ve "kaydır" işareti ilk kaydırmada yukarı çekilip solar.
         tl.to(
           section.querySelectorAll('.hero, .hero__cue'),
@@ -163,6 +195,8 @@ export default function DescentScene({ verses, hero, mode }) {
 
         return () => {
           gsap.ticker.remove(syncScale);
+          sequence?.destroy();
+          section.classList.remove('has-film');
           Object.assign(stageStore, { offsetA: 0, panA: 1, scaleA: 1 });
         };
       });
@@ -198,6 +232,8 @@ export default function DescentScene({ verses, hero, mode }) {
             <RainbowGlint />
           </div>
         </div>
+
+        <canvas className="descent__film" aria-hidden="true" />
 
         {/* Açılış: ad, tek cümlelik vaat ve aşağı çağıran işaret */}
         <header className="hero">

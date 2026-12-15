@@ -6,7 +6,8 @@ import { encryptAddress } from './crypto.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DATA_DIR = path.join(ROOT, 'data');
-export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+// UPLOADS_DIR ortam değişkeni, denemelerde yüklemeleri proje dışına yönlendirmek içindir.
+export const UPLOADS_DIR = (process.env.UPLOADS_DIR || '').trim() || path.join(DATA_DIR, 'uploads');
 
 let dbInstance = null;
 
@@ -46,6 +47,8 @@ function migrate(db) {
       status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'resting')),
       match_scope TEXT NOT NULL DEFAULT 'any' CHECK (match_scope IN ('domestic', 'any')),
       salon_public INTEGER NOT NULL DEFAULT 1,
+      travel_city TEXT NOT NULL DEFAULT '',
+      travel_country TEXT NOT NULL DEFAULT '',
       receive_credits INTEGER NOT NULL DEFAULT 0,
       is_demo INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -79,6 +82,9 @@ function migrate(db) {
       sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'traveling' CHECK (status IN ('traveling', 'stamped', 'expired')),
+      origin_city TEXT NOT NULL DEFAULT '',
+      origin_country TEXT NOT NULL DEFAULT '',
+      theme_slug TEXT NOT NULL DEFAULT '',
       prompt_tr TEXT NOT NULL DEFAULT '',
       prompt_en TEXT NOT NULL DEFAULT '',
       thank_you_note TEXT NOT NULL DEFAULT '',
@@ -98,15 +104,128 @@ function migrate(db) {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (user_id, card_id)
     );
+
+    CREATE TABLE IF NOT EXISTS card_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      card_id INTEGER NOT NULL REFERENCES cards(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (reporter_id, card_id)
+    );
   `);
 
   // Eski veritabanı varsa eksik sütunları güvenle ekle.
-  const cols = db.prepare('PRAGMA table_info(users)').all();
-  if (!cols.some((col) => col.name === 'password_hash')) {
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('password_hash')) {
     db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
   }
-  if (!cols.some((col) => col.name === 'salon_public')) {
+  if (!userCols.includes('salon_public')) {
     db.exec('ALTER TABLE users ADD COLUMN salon_public INTEGER NOT NULL DEFAULT 1');
+  }
+  if (!userCols.includes('travel_city')) {
+    db.exec("ALTER TABLE users ADD COLUMN travel_city TEXT NOT NULL DEFAULT ''");
+  }
+  if (!userCols.includes('travel_country')) {
+    db.exec("ALTER TABLE users ADD COLUMN travel_country TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Hesabı 90 günlük hareketsizlik kuralı dinlenmeye aldıysa o an; üye kendi seçtiyse ya da
+  // hesap aktifse boş. Kendi seçimiyle dinlenen (veya bu sütundan önceki) kayıtlar geri alınmaz.
+  if (!userCols.includes('auto_rested_at')) {
+    db.exec('ALTER TABLE users ADD COLUMN auto_rested_at TEXT');
+  }
+
+  // Mektup arkadaşlığı (isteğe bağlı): açık mı, onay zamanı, diller ve düzeyleri, uzunluk, tempo.
+  if (!userCols.includes('penpal_open')) {
+    db.exec('ALTER TABLE users ADD COLUMN penpal_open INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!userCols.includes('penpal_consent_at')) {
+    db.exec('ALTER TABLE users ADD COLUMN penpal_consent_at TEXT');
+  }
+  if (!userCols.includes('penpal_languages')) {
+    db.exec("ALTER TABLE users ADD COLUMN penpal_languages TEXT NOT NULL DEFAULT '[]'");
+  }
+  if (!userCols.includes('penpal_length')) {
+    db.exec("ALTER TABLE users ADD COLUMN penpal_length TEXT NOT NULL DEFAULT 'medium'");
+  }
+  if (!userCols.includes('penpal_pace')) {
+    db.exec("ALTER TABLE users ADD COLUMN penpal_pace TEXT NOT NULL DEFAULT 'any'");
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_stamps (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      stamp_id TEXT NOT NULL,
+      earned_at TEXT NOT NULL DEFAULT (datetime('now')),
+      seen_at TEXT,
+      PRIMARY KEY (user_id, stamp_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS penpal_suggestions (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      week_key TEXT NOT NULL,
+      suggested_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (user_id, week_key, suggested_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS penpal_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      to_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      note TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'passed', 'expired', 'withdrawn')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      resolved_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_penpal_requests_to ON penpal_requests(to_id, status);
+    CREATE INDEX IF NOT EXISTS idx_penpal_requests_from ON penpal_requests(from_id, status);
+
+    CREATE TABLE IF NOT EXISTS penpal_matches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      request_id INTEGER REFERENCES penpal_requests(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      closed_at TEXT,
+      closed_by INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS penpal_blocks (
+      blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (blocker_id, blocked_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS penpal_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reported_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+  const cardCols = db.prepare('PRAGMA table_info(cards)').all().map((c) => c.name);
+  if (!cardCols.includes('origin_city')) {
+    db.exec("ALTER TABLE cards ADD COLUMN origin_city TEXT NOT NULL DEFAULT ''");
+  }
+  if (!cardCols.includes('origin_country')) {
+    db.exec("ALTER TABLE cards ADD COLUMN origin_country TEXT NOT NULL DEFAULT ''");
+  }
+  // Fotoğrafı kimin eklediği (gönderen ya da alıcı). Boşsa eski kayıt: alıcı eklemiştir.
+  if (!cardCols.includes('photo_by')) {
+    db.exec('ALTER TABLE cards ADD COLUMN photo_by INTEGER');
+  }
+  if (!cardCols.includes('theme_slug')) {
+    db.exec("ALTER TABLE cards ADD COLUMN theme_slug TEXT NOT NULL DEFAULT ''");
   }
 }
 

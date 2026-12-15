@@ -28,7 +28,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
  *   rotate: kartın açısı
  * Form önce burada, aynı boyut ve açıyla belirir; sonra ortaya gelir.
  * ------------------------------------------------------------------ */
-export const CARD_ORIGIN = { x: '67.6%', y: '80.7%', width: '14%', rotate: '-7.5deg' };
+export const CARD_ORIGIN = { x: '64.5%', y: '83.1%', width: '15.6%', rotate: '-6.2deg' };
 
 // Geri çekilme: tablo yakından başlar (yalnızca gök ve deniz), sonra pencere
 // kasası ve pervaz ortaya çıkar. origin: ölçeğin merkezi, ekranın [x, y] oranı.

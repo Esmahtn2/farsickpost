@@ -13,39 +13,35 @@
   margin-bottom: 1rem;
 }
 
+/* Harita görünümü ve süzgeç: Kartlarım süzgeciyle aynı, altı çizili düz yazı */
 .atlas-pills {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 3px;
-  border: 1px solid var(--rule-soft);
-  border-radius: 999px;
-  background: var(--paper);
+  gap: 0.2rem 1.2rem;
 }
 
 .atlas-pill {
   min-height: 2rem;
-  padding: 0 0.85rem;
+  padding: 0.15rem 0;
   border: 0;
-  border-radius: 999px;
   background: transparent;
-  color: var(--ink);
-  font: 600 0.8rem/1 var(--serif);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  color: rgba(28, 38, 51, 0.62);
+  font: italic 400 1rem / 1.2 var(--verse-font);
+  white-space: nowrap;
   cursor: pointer;
-  opacity: 0.72;
-  transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+  transition: color 0.2s ease;
 }
 
-.atlas-pill:hover {
-  opacity: 1;
+.atlas-pill:hover,
+.atlas-pill.is-active {
+  color: var(--ink);
 }
 
 .atlas-pill.is-active {
-  background: var(--ink);
-  color: var(--paper);
-  opacity: 1;
+  text-decoration: underline;
+  text-decoration-color: var(--seal, #9e2b25);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
 }
 
 .atlas-canvas-wrap {
@@ -141,19 +137,295 @@
   opacity: 0.78;
 }
 
-/* ---------- İllüstrasyonlu Pul Defteri ---------- */
+/* ---------- Pul Defteri: albüm ----------
+   Üstte kazanılan pulların küçük şeridi. Geniş ekranda solda seri dizini
+   (albümün sırtı), sağda seçili serinin açık sayfası: solda başlık ve not,
+   cilt yerinden sonra büyük pullar. Dar ekranda seriler açılır kapanır. */
 
-.stamp-book {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
-  gap: 1.25rem;
-  margin-top: 1.25rem;
+.stamp-album {
+  margin-top: 0.4rem;
 }
 
+.album-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.4rem;
+  margin-bottom: 1.6rem;
+  padding: 0.1rem 0 1.2rem;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.album-strip__count {
+  margin: 0;
+  font: italic 500 1.25rem / 1.1 var(--serif);
+  white-space: nowrap;
+}
+
+.album-strip__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0.2rem 0 0.2rem 0.3rem;
+  list-style: none;
+}
+
+.album-strip__list li + li {
+  margin-left: -0.3rem;
+}
+
+.collector-stamp__perforation.collector-stamp__perforation--tiny {
+  --stamp-w: 30px;
+  margin-bottom: 0;
+  padding: 3px;
+  background-size: 6px 6px;
+  background-position: -3px -3px;
+  box-shadow: 0 3px 6px -4px rgba(28, 38, 51, 0.6);
+}
+
+.collector-stamp__perforation--tiny .collector-stamp__face.collector-stamp__face {
+  justify-content: center;
+  padding: 2px;
+  outline-offset: -2px;
+}
+
+.collector-stamp__perforation--tiny .collector-stamp__val,
+.collector-stamp__perforation--tiny .collector-stamp__brand {
+  display: none;
+}
+
+.collector-stamp__perforation--tiny .collector-stamp__svg {
+  width: 82%;
+  stroke-width: 2.4;
+}
+
+/* Albüm: dizin + açık sayfa */
+.album-book {
+  display: grid;
+  grid-template-columns: minmax(11rem, 14.5rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+.album-index {
+  display: flex;
+  flex-direction: column;
+  padding-right: 1rem;
+  border-right: 1px solid var(--rule-soft);
+}
+
+.album-index__item,
+.album-section__toggle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title count'
+    'ticks ticks';
+  align-items: baseline;
+  gap: 0.3rem 0.8rem;
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: rgba(28, 38, 51, 0.72);
+  background: transparent;
+  cursor: pointer;
+}
+
+.album-index__item {
+  padding: 0.55rem 0.3rem 0.65rem 0.9rem;
+  border-left: 2px solid transparent;
+}
+
+.album-index__item:hover {
+  color: var(--ink);
+}
+
+.album-index__item.is-active {
+  color: var(--ink);
+  border-left-color: var(--seal, #9e2b25);
+  background: rgba(28, 38, 51, 0.045);
+}
+
+.album-index__item:focus-visible,
+.album-section__toggle:focus-visible {
+  outline-offset: -2px;
+}
+
+.album-index__title {
+  grid-area: title;
+  font: italic 500 1.2rem / 1.15 var(--serif);
+}
+
+.album-index__count {
+  grid-area: count;
+  font-size: 0.88rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: rgba(28, 38, 51, 0.58);
+  white-space: nowrap;
+}
+
+.album-ticks {
+  grid-area: ticks;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.album-ticks__tick {
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgba(28, 38, 51, 0.28);
+}
+
+.album-ticks__tick.is-unlocked {
+  border-color: var(--seal, #9e2b25);
+  background: var(--seal, #9e2b25);
+}
+
+.album-ticks__tick.is-next {
+  border-color: var(--seal, #9e2b25);
+}
+
+/* Açık sayfa: sol yarıda başlık, not ve sıradaki; cilt yerinden sonra pullar */
+.album-page {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.4rem 0;
+  min-height: 100%;
+  padding: 0.5rem 0 0.6rem 2rem;
+}
+
+.album-page__head {
+  padding-right: 2rem;
+}
+
+.album-page .stamp-series__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  justify-items: center;
+  gap: 1.9rem 0.8rem;
+  align-self: stretch;
+  align-content: start;
+  min-height: 15rem;
+  padding: 0.6rem 0 0.6rem 2rem;
+  border-left: 1px solid var(--rule-soft);
+  box-shadow: inset 1.1rem 0 1.1rem -1.1rem rgba(28, 38, 51, 0.16);
+}
+
+.album-page .collector-stamp {
+  width: 8rem;
+}
+
+.album-page .collector-stamp__perforation {
+  --stamp-w: 104px;
+  margin-bottom: 0.6rem;
+}
+
+.album-next {
+  margin-top: 1.3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.album-next p {
+  margin: 0;
+}
+
+.album-next__label {
+  font-size: 0.9rem;
+  font-style: italic;
+  color: rgba(28, 38, 51, 0.62);
+}
+
+.album-next__title {
+  margin-top: 0.15rem !important;
+  font: italic 500 1.3rem / 1.15 var(--serif);
+}
+
+.album-next__more {
+  margin-top: 0.2rem !important;
+  font-size: 0.96rem;
+  color: var(--brick-deep);
+}
+
+/* Dar ekran: açılıp kapanan seriler */
+.album-sections {
+  border-top: 1px solid var(--rule-soft);
+}
+
+.album-section {
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.album-section__head {
+  margin: 0;
+  font: inherit;
+}
+
+.album-section__toggle {
+  grid-template-columns: minmax(0, 1fr) auto 1.2rem;
+  grid-template-areas:
+    'title count sign'
+    'ticks ticks sign';
+  padding: 0.8rem 0.1rem 0.85rem;
+  color: var(--ink);
+}
+
+.album-section__toggle::after {
+  content: '+';
+  content: '+' / '';
+  grid-area: sign;
+  align-self: center;
+  justify-self: end;
+  font: 400 1.5rem / 1 var(--serif);
+  color: rgba(28, 38, 51, 0.55);
+}
+
+.album-section__toggle[aria-expanded='true']::after {
+  content: '\2212';
+  content: '\2212' / '';
+}
+
+.album-section__body {
+  padding: 0 0.1rem 1.5rem;
+}
+
+.album-section__body .stamp-series__note {
+  margin: 0 0 1.2rem;
+}
+
+.stamp-series__title {
+  margin: 0;
+  font: italic 500 1.6rem / 1.1 var(--serif);
+}
+
+.stamp-series__note {
+  margin: 0.4rem 0 0;
+  font-size: 0.98rem;
+  line-height: 1.4;
+  opacity: 0.78;
+}
+
+.stamp-series__count {
+  margin: 0.65rem 0 0;
+  color: var(--brick-deep);
+  font-size: 0.95rem;
+}
+
+.stamp-series__row,
 .stamp-book--compact {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.85rem;
+  gap: 1.5rem 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stamp-book--compact {
   margin-top: 1rem;
 }
 
@@ -161,46 +433,36 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1.1rem 0.95rem;
-  border: 1px solid var(--rule-soft);
-  border-radius: 4px;
-  background: var(--paper-card);
+  gap: 0.28rem;
+  width: 6.2rem;
   text-align: center;
-  transition: transform 0.2s ease;
 }
 
-.stamp-book--compact .collector-stamp {
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.collector-stamp.is-unlocked:hover {
-  transform: translateY(-2px);
-}
-
-.collector-stamp.is-locked {
-  opacity: 0.56;
+.collector-stamp--mini {
+  width: 5.6rem;
 }
 
 /* Tırtıklı pul kenarı */
 .collector-stamp__perforation {
-  width: 84px;
+  --stamp-w: 84px;
+  width: var(--stamp-w);
   aspect-ratio: 5 / 6;
+  margin-bottom: 0.45rem;
   padding: 5px;
   background: radial-gradient(circle, transparent 2.3px, var(--stamp-color) 2.8px) -4px -4px / 8px 8px;
   transform: rotate(var(--stamp-tilt, 0deg));
   box-shadow: 0 6px 14px -10px rgba(28, 38, 51, 0.55);
 }
 
-.collector-stamp.is-locked .collector-stamp__perforation {
-  background: radial-gradient(circle, transparent 2.3px, rgba(28, 38, 51, 0.22) 2.8px) -4px -4px / 8px 8px;
-  box-shadow: none;
+.collector-stamp__perforation--small {
+  --stamp-w: 60px;
+  margin-bottom: 0;
 }
 
-.stamp-book--compact .collector-stamp__perforation {
-  width: 64px;
+.collector-stamp__perforation--large {
+  --stamp-w: 132px;
+  padding: 7px;
+  box-shadow: 0 14px 22px -14px rgba(28, 38, 51, 0.7);
 }
 
 .collector-stamp__face {
@@ -218,22 +480,48 @@
   outline-offset: -4px;
 }
 
-.collector-stamp.is-locked .collector-stamp__face {
-  background: #e9e2d4;
-  color: rgba(28, 38, 51, 0.52);
-  outline-color: rgba(28, 38, 51, 0.2);
+/* Serinin son basamağı: yaldızlı iç çerçeve */
+.collector-stamp__perforation.is-crown.is-unlocked .collector-stamp__face {
+  outline: 2px solid #e2c27a;
+  outline-offset: -5px;
+}
+
+/* Sıradaki pul: kâğıt renginde, çizimi serinin mürekkebiyle */
+.collector-stamp__perforation.is-next {
+  background: radial-gradient(circle, transparent 2.3px, #e6dcc4 2.8px) -4px -4px / 8px 8px;
+  box-shadow: 0 6px 14px -11px rgba(28, 38, 51, 0.45);
+}
+
+.collector-stamp__perforation.is-next .collector-stamp__face {
+  background: #e6dcc4;
+  color: var(--stamp-color);
+  outline-color: color-mix(in srgb, var(--stamp-color) 45%, transparent);
+}
+
+/* Henüz uzak olan: albümdeki boş yuva */
+.collector-stamp__perforation.is-locked {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed rgba(28, 38, 51, 0.28);
+  outline-offset: -3px;
+}
+
+.collector-stamp__perforation.is-locked .collector-stamp__face {
+  background: transparent;
+  color: rgba(28, 38, 51, 0.3);
+  outline: 0;
 }
 
 .collector-stamp__val {
   align-self: flex-end;
   padding-right: 3px;
-  font: 600 0.58rem/1 var(--serif);
-  letter-spacing: 0.08em;
+  font: 600 calc(var(--stamp-w) * 0.115) / 1 var(--serif);
+  letter-spacing: 0.06em;
 }
 
 .collector-stamp__svg {
-  width: 48px;
-  height: 48px;
+  width: 58%;
+  height: auto;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.75;
@@ -241,38 +529,242 @@
   stroke-linejoin: round;
 }
 
-.stamp-book--compact .collector-stamp__svg {
-  width: 36px;
-  height: 36px;
-}
-
 .collector-stamp__brand {
-  font: 600 0.55rem/1 var(--serif);
+  font: 600 calc(var(--stamp-w) * 0.1) / 1 var(--serif);
   letter-spacing: 0.24em;
 }
 
 .collector-stamp__title {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 1.18rem;
-  font-style: italic;
-  font-weight: 500;
+  font: italic 500 1.05rem / 1.15 var(--serif);
 }
 
-.collector-stamp__desc {
-  margin: 0.2rem 0 0;
-  font-size: 0.9rem;
-  line-height: 1.38;
-  opacity: 0.78;
+.collector-stamp__goal {
+  font-size: 0.86rem;
+  line-height: 1.25;
+  opacity: 0.75;
+}
+
+.collector-stamp.is-locked .collector-stamp__title,
+.collector-stamp.is-locked .collector-stamp__goal {
+  opacity: 0.5;
 }
 
 .collector-stamp__progress {
-  margin: 0.45rem 0 0;
-  color: var(--brick);
-  font-family: var(--serif);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  margin-top: 0.15rem;
+  color: var(--brick-deep);
+  font-size: 0.84rem;
+}
+
+.collector-stamp__bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  background: rgba(28, 38, 51, 0.14);
+}
+
+.collector-stamp__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--brick);
+}
+
+.collector-stamp__bonus {
+  color: var(--brick-deep);
   font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-style: italic;
+  line-height: 1.2;
+}
+
+/* ---------- Sıradaki pulun: kâğıt fiş ---------- */
+
+.stamp-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.1rem;
+  max-width: 100%;
+  margin: 1.5rem 0 1.7rem;
+  padding: 0.9rem 1.5rem 0.95rem 1.1rem;
+  color: #1c2633;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 3rem), #f3ead6;
+  box-shadow:
+    0 0.1rem 0.3rem rgba(0, 0, 0, 0.4),
+    0 1.2rem 1.6rem -1rem rgba(0, 0, 0, 0.7);
+  transform: rotate(-0.6deg);
+}
+
+.stamp-next__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 11rem;
+}
+
+.stamp-next__text p {
+  margin: 0;
+}
+
+.stamp-next__label {
+  font-size: 0.9rem;
+  opacity: 0.72;
+}
+
+.stamp-next__title {
+  font: italic 500 1.35rem / 1.1 var(--serif);
+}
+
+.stamp-next__more {
+  margin-bottom: 0.3rem;
+  font-size: 0.98rem;
+}
+
+.stamp-next__open {
+  align-self: flex-start;
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+  color: #98422d;
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* ---------- Kazanma anı ---------- */
+
+.stamp-cheer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 1.2rem;
+  overflow: auto;
+  background: rgba(14, 19, 27, 0.8);
+}
+
+.stamp-cheer__sheet {
+  width: min(42rem, 100%);
+  padding: 2.3rem 2rem 2.1rem;
+  color: #1c2633;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem), #f3ead6;
+  box-shadow: 0 2.4rem 3rem -1.4rem rgba(0, 0, 0, 0.85);
+}
+
+.stamp-cheer__title {
+  margin: 0 0 1.9rem;
+  font: italic 500 2.1rem / 1.1 var(--serif);
+}
+
+.stamp-cheer__list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2rem 3.4rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.stamp-cheer__list li {
+  width: 11rem;
+}
+
+.stamp-cheer__list p {
+  margin: 0;
+}
+
+.stamp-cheer__stamp {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 0.7rem;
+}
+
+/* Posta damgası: daire pulun sol altına, dalgalar pulun üstünden geçer */
+.stamp-cheer__mark {
+  position: absolute;
+  top: 34%;
+  left: -46%;
+  width: 150%;
+  fill: none;
+  stroke: #1c2633;
+  stroke-width: 2;
+  opacity: 0.7;
+  transform: rotate(-12deg);
+  animation: stamp-land 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) var(--cheer-delay, 0.25s) both;
+  pointer-events: none;
+}
+
+@keyframes stamp-land {
+  from {
+    opacity: 0;
+    transform: rotate(-24deg) scale(1.7);
+  }
+  to {
+    opacity: 0.7;
+    transform: rotate(-12deg) scale(1);
+  }
+}
+
+.stamp-cheer__name {
+  font: italic 500 1.4rem / 1.15 var(--serif);
+}
+
+.stamp-cheer__goal {
+  font-size: 0.98rem;
+  opacity: 0.78;
+}
+
+.stamp-cheer__bonus {
+  margin-top: 0.3rem;
+  color: #98422d;
+  font-size: 0.92rem;
+  font-style: italic;
+}
+
+/* Orta genişlik: sayfa tek sütun, pullar başlığın altında */
+@media (max-width: 1099px) {
+  .album-page {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 1.6rem;
+  }
+
+  .album-page__head {
+    padding-right: 0;
+  }
+
+  .album-page .stamp-series__row {
+    padding-left: 0;
+    border-left: 0;
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .collector-stamp {
+    width: 6rem;
+  }
+
+  .stamp-next {
+    display: flex;
+  }
+
+  .stamp-cheer__title {
+    font-size: 1.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp-cheer__mark {
+    animation: none;
+  }
 }
 
 /* ---------- Favori düğmesi & Sergi sekmeleri ---------- */

@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
+import '../styles/login.css';
 
 export default function LoginPage({ lang, onAuthSuccess }) {
   const t = appCopy[lang].login;
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  // '/login?kayit=1' doğrudan kayıt tarafını açar (hikâyedeki yönlendirme bunu kullanır).
+  const [mode, setMode] = useState(() =>
+    new URLSearchParams(window.location.search).has('kayit') ? 'register' : 'login',
+  ); // 'login' | 'register'
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,34 +61,36 @@ export default function LoginPage({ lang, onAuthSuccess }) {
   };
 
   return (
-    <section>
-      <header className="iris-page-head">
-        <p className="iris-eyebrow">{t.eyebrow}</p>
-        <h1 className="iris-title">{isRegister ? t.registerTitle : t.loginTitle}</h1>
-        <p className="iris-lead">{isRegister ? t.registerLead : t.loginLead}</p>
-      </header>
+    <section className="login-room">
+      {/* Bordo duvara işlenmiş fresk: İris, elinde mühürlü mektupla */}
+      <img
+        className="login-room__painting"
+        src="/assets/login-wall-1360.jpg"
+        srcSet="/assets/login-wall-1360.jpg 1360w, /assets/login-wall.jpg 2720w"
+        sizes="100vw"
+        alt=""
+        decoding="async"
+      />
 
-      <div className="stationery-card" style={{ maxWidth: '32rem' }}>
-        <div className="auth-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            className={!isRegister ? 'auth-tabs__btn is-active' : 'auth-tabs__btn'}
-            aria-selected={!isRegister}
-            onClick={() => switchMode('login')}
-          >
-            {t.tabLogin}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className={isRegister ? 'auth-tabs__btn is-active' : 'auth-tabs__btn'}
-            aria-selected={isRegister}
-            onClick={() => switchMode('register')}
-          >
-            {t.tabRegister}
-          </button>
+      <div className="login-sheet">
+        {/* Giriş ve kayıt aynı kâğıtta, yan yana iki başlık */}
+        <div className="login-tabs" role="tablist" aria-label={t.tabsLabel}>
+          {['login', 'register'].map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={mode === key}
+              className={mode === key ? 'login-tab is-active' : 'login-tab'}
+              onClick={() => switchMode(key)}
+            >
+              {key === 'login' ? t.tabLogin : t.tabRegister}
+            </button>
+          ))}
         </div>
+
+        <h1 className="login-sheet__title">{isRegister ? t.registerTitle : t.loginTitle}</h1>
+        <p className="login-sheet__lead">{isRegister ? t.registerLead : t.loginLead}</p>
 
         <form className="iris-form" onSubmit={onSubmit} noValidate>
           {isRegister && (
@@ -135,6 +141,7 @@ export default function LoginPage({ lang, onAuthSuccess }) {
             </button>
           </div>
         </form>
+
       </div>
     </section>
   );

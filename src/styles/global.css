@@ -5,7 +5,12 @@
   --serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
   /* Dizeler: klasik kitap yazısı (Garamond), tablo üstünde daha dolgun okunur */
   --verse-font: 'EB Garamond', 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
-  --parchment: #fbf2dc; /* dize rengi: sıcak parşömen beyazı */
+  --parchment: #fbf2dc; /* akış çubuğu ve düğmeler için */
+  /* Hikâye metni: koyu bordo tablolara göre. Cormorant, EB Garamond'dan ince
+     olduğu için biraz büyük ve yarı kalın kullanılır. */
+  --story-font: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
+  --verse-ink: #f8e9cb; /* bulut kenarlarındaki sıcak altın ışıktan: soluk altın-parşömen */
+  --verse-shade: 40, 10, 24; /* koyu erik-bordo (r, g, b) */
 
   /* Tablonun sahneye göre genişliği. Mobilde 160%: tablo sahneden geniş
      olur ve kamera sağdan sola da kayar. 100% yaparsan yatay kayma kapanır. */
@@ -181,6 +186,24 @@ body {
   position: relative;
 }
 
+/* Telefonda iniş filmi: kareler hazır olunca sahneyi kaplar */
+.descent__film {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.descent.has-film .descent__film {
+  display: block;
+}
+
+.descent.has-film .glint {
+  visibility: hidden;
+}
+
 .descent__img {
   display: block;
   width: 100%;
@@ -231,30 +254,45 @@ body {
   z-index: 2;
   top: 50%;
   margin: 0;
-  max-width: min(36rem, 42vw);
-  color: var(--parchment);
-  font-family: var(--verse-font);
-  font-size: clamp(1.5rem, 2.2vw, 2.65rem);
+  max-width: min(46rem, 52vw);
+  color: var(--verse-ink);
+  font-family: var(--story-font);
+  font-size: clamp(1.6rem, 2.7vw, 3.1rem);
   font-style: normal;
-  font-weight: 500;
+  font-weight: 600;
   font-feature-settings: 'liga', 'dlig', 'onum'; /* bağlı harfler, eski tip rakamlar */
-  line-height: 1.42;
-  letter-spacing: 0.012em;
-  /* Okunurluk: sıcak tonlu, yumuşak yazı gölgesi */
+  line-height: 1.34;
+  letter-spacing: 0.006em;
+  /* Okunurluk: sıkı kenar gölgesi + yumuşak erik-bordo hale */
   text-shadow:
-    0 1px 1px rgba(38, 28, 22, 0.55),
-    0 0 0.9em rgba(38, 28, 22, 0.5),
-    0 0 2.2em rgba(38, 28, 22, 0.28);
+    0 1px 2px rgba(var(--verse-shade), 0.75),
+    0 0 0.5em rgba(var(--verse-shade), 0.55),
+    0 0 1.5em rgba(var(--verse-shade), 0.4);
   transform: translateY(-50%);
 }
 
-/* Her dörtlüğün ilk harfi: büyük, süslü başlangıç */
+/* Çok hafif, kenarsız koyu örtü: parlak bulutların önünde de dizeyi taşır.
+   Blokla birlikte belirir; kutu gibi görünmez. */
+.verse::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -0.9em -1.6em;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--verse-shade), 0.3) 0%,
+    rgba(var(--verse-shade), 0.16) 42%,
+    rgba(var(--verse-shade), 0) 72%
+  );
+  pointer-events: none;
+}
+
+/* Her beyitin ilk harfi: biraz büyük başlangıç */
 .verse__line:first-child::first-letter {
-  font-family: var(--serif);
-  font-size: 1.9em;
-  font-weight: 500;
+  font-size: 1.4em;
+  font-weight: 600;
   line-height: 0.85;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .verse--left {
@@ -290,16 +328,18 @@ body {
   top: 50%;
   left: 7vw;
   max-width: min(44rem, 52vw);
-  color: var(--ivory);
+  color: var(--verse-ink);
+  font-family: var(--story-font);
   text-shadow:
-    0 1px 2px rgba(20, 25, 35, 0.5),
-    0 0 1.1em rgba(20, 25, 35, 0.42);
+    0 1px 2px rgba(var(--verse-shade), 0.75),
+    0 0 0.6em rgba(var(--verse-shade), 0.55),
+    0 0 1.8em rgba(var(--verse-shade), 0.4);
   translate: 0 -50%; /* GSAP'in transform'una karışmasın diye ayrı özellik */
 }
 
 .hero__title {
   margin: 0;
-  color: var(--parchment);
+  color: var(--verse-ink);
   font-size: clamp(3.4rem, 8.4vw, 9rem);
   font-style: italic;
   font-weight: 500;
@@ -309,10 +349,10 @@ body {
 
 .hero__line {
   margin: 0.7em 0 0;
-  color: var(--parchment);
-  font-family: var(--verse-font);
-  font-size: clamp(1.15rem, 1.7vw, 1.85rem);
-  font-weight: 500;
+  color: var(--verse-ink);
+  font-family: var(--story-font);
+  font-size: clamp(1.3rem, 2vw, 2.2rem);
+  font-weight: 600;
   letter-spacing: 0.012em;
   line-height: 1.3;
 }
@@ -327,12 +367,12 @@ body {
   justify-items: center;
   gap: 0.7rem;
   margin: 0;
-  color: var(--ivory);
-  font: 600 0.8rem/1 var(--serif);
-  letter-spacing: 0.28em;
-  text-indent: 0.28em;
-  text-shadow: 0 1px 6px rgba(22, 28, 38, 0.55);
-  text-transform: uppercase;
+  color: var(--verse-ink);
+  font: italic 600 1.1rem/1 var(--story-font);
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 1px 2px rgba(var(--verse-shade), 0.8),
+    0 0 0.7em rgba(var(--verse-shade), 0.6);
   translate: -50% 0;
 }
 
@@ -379,9 +419,10 @@ body {
 
 /* Dörtlüğün son satırı: biraz büyük ve italik */
 .verse__line--finale {
-  margin-top: 0.35em;
-  font-size: 1.12em;
+  margin-top: 0.3em;
+  font-size: 1.08em;
   font-style: italic;
+  font-weight: 600;
 }
 
 /* ---------- Toprak sahnesi ---------- */
@@ -461,7 +502,7 @@ body {
 .hands__painting {
   position: absolute;
   inset: 0;
-  background: linear-gradient(#868681, #af937a);
+  background: linear-gradient(#6e4b4d, #92655f);
 }
 
 /* Tablonun sahnedeki dikdörtgeni: yeri ve ölçüsü JS'ten gelir (frameOf) */
@@ -477,6 +518,22 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Dörtlük: ellerin ve zarfın dışında, sağ altta */
+@media (min-width: 768px) {
+  .hands .verse--center {
+    top: 79%;
+    left: 49%;
+    max-width: min(48rem, 47vw);
+    font-size: clamp(1.15rem, 2.35vw, 2.8rem);
+    text-align: left;
+    transform: translateY(-50%);
+  }
+
+  .hands .verse--center .verse__line {
+    margin-inline: 0;
+  }
 }
 
 /* Rota: tablonun koordinatlarında çizilen kesik çizgi ve ucundaki benek */
@@ -511,11 +568,12 @@ body {
   right: 3.5vw;
   bottom: 4.5vh;
   margin: 0;
-  color: var(--ivory);
-  font: 500 0.95rem/1.2 var(--serif);
-  letter-spacing: 0.14em;
-  text-shadow: 0 1px 6px rgba(22, 28, 38, 0.55);
-  text-transform: uppercase;
+  color: var(--verse-ink);
+  font: italic 600 1.15rem/1.25 var(--story-font);
+  letter-spacing: 0.01em;
+  text-shadow:
+    0 1px 2px rgba(var(--verse-shade), 0.8),
+    0 0 0.7em rgba(var(--verse-shade), 0.6);
 }
 
 /* ---------- Mektup ---------- */
@@ -576,7 +634,7 @@ body {
     bottom: 4.4rem;
     left: 50%;
     width: 88vw;
-    font-size: 0.82rem;
+    font-size: 1rem;
     text-align: center;
     transform: translateX(-50%);
   }
@@ -598,7 +656,7 @@ body {
     left: 50%;
     width: 88vw;
     max-width: none;
-    font-size: clamp(1.3rem, 5.6vw, 1.9rem);
+    font-size: clamp(1.5rem, 6.6vw, 2.1rem);
     text-align: center;
     transform: translateX(-50%);
   }
@@ -612,7 +670,7 @@ body {
   .verse--center {
     top: 11vh;
     bottom: auto;
-    font-size: clamp(1.15rem, 5vw, 1.7rem);
+    font-size: clamp(1.4rem, 6.2vw, 1.9rem);
     transform: translateX(-50%);
   }
 }
@@ -744,6 +802,8 @@ body {
   /* Mobilde dörtlükler ortalı: dizeler de ortalansın */
   .verse__line {
     margin-inline: auto;
+    /* Uzun dize iki satıra bölünürse yarı yarıya bölünsün: tek kelimelik yetim satır kalmaz */
+    text-wrap: balance;
   }
 }
 

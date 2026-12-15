@@ -7,7 +7,16 @@
   --paper-card: #faf6ee;
   --rule: rgba(28, 38, 51, 0.22);
   --rule-soft: rgba(28, 38, 51, 0.11);
+  /* Mühür mumu: ana düğme ve etkin sekme çizgisi */
+  --seal: #9e2b25;
+  --seal-deep: #82221d;
+  --seal-press: #6c1b17;
+  --brass-pale: #d9c08a;
+  /* Üst çubuğun yüksekliği ve ana alanın üst boşluğu (odalar bunları kapatır) */
+  --bar-h: 4.4rem;
+  --main-pad: 2.6rem;
 
+  position: relative;
   min-height: 100vh;
   color: var(--ink);
   font-family: var(--verse-font);
@@ -23,118 +32,205 @@
   box-shadow: none;
 }
 
-.iris-app__rainbow {
-  height: 4px;
-  background: linear-gradient(
-    90deg,
-    #c8635a 0%,
-    #dc9a5c 17%,
-    #e3cd7c 34%,
-    #93bd8e 51%,
-    #7fb0cf 68%,
-    #8a90c6 84%,
-    #ad88bd 100%
-  );
-}
-
-/* ---------- Üst gezinme ---------- */
+/* ---------- Üst gezinme: odanın tavanı ----------
+   Çubuk sayfanın üstünde değil odanın içinde durur: saydam, hafif koyu,
+   altında ince bir pirinç çizgi. Odalar (lacivert, ceviz, sergi duvarı,
+   giriş duvarı) çubuğun arkasına kadar uzanır. */
 
 .iris-header {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  color: var(--ivory);
+}
+
+.iris-header__bar {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
-  width: min(100% - 2.5rem, 64rem);
-  margin: 0 auto;
-  padding: 1.35rem 0 1.1rem;
-  border-bottom: 1px solid var(--rule-soft);
+  gap: 1.25rem 2.4rem;
+  height: var(--bar-h);
+  padding-inline: max(1.25rem, calc(50% - 34rem));
+  border-bottom: 1px solid rgba(217, 192, 138, 0.4);
+  background: linear-gradient(180deg, rgba(9, 11, 15, 0.46), rgba(9, 11, 15, 0.16));
+}
+
+/* Odanın içindeki tam ekran pencereler (pul kutlaması, sergi kartı) odanın
+   yığın bağlamında kalır; açıkken çubuk onların altına iner. */
+.iris-app:has(.stamp-cheer, .wall-dialog-backdrop) .iris-header {
+  z-index: auto;
+}
+
+/* Sergide duvarın pirinç resim rayı çubuğun hemen altında: çizgi tekrarlanmasın */
+.iris-app:has(.gallery-rail) .iris-header__bar {
+  border-bottom-color: transparent;
+}
+
+/* Oda yoksa (ör. kişisel duvar, yükleniyor) çubuk düz mürekkep olur */
+.iris-app:not(:has(.ink-room, .desk-room, .gallery-room, .login-room)) .iris-header__bar {
+  background: #1b2430;
+}
+
+.iris-header :focus-visible {
+  outline-color: var(--brass-pale);
+  outline-offset: 4px;
 }
 
 .iris-brand {
-  color: var(--ink);
+  flex: none;
+  color: var(--ivory);
   font-family: var(--serif);
-  font-size: 1.75rem;
+  font-size: 1.7rem;
   font-style: italic;
   font-weight: 500;
+  line-height: 1;
   text-decoration: none;
-  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.iris-header__menu {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 1rem 2rem;
+  min-width: 0;
 }
 
 .iris-nav {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem 1.7rem;
 }
 
 .iris-nav__link {
-  padding: 0.45rem 0.95rem;
-  border-radius: 999px;
-  color: var(--ink);
-  font-family: var(--serif);
-  font-size: 0.98rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  position: relative;
+  padding: 0.4rem 0;
+  color: rgba(244, 239, 230, 0.74);
+  font: 400 1.1rem / 1.2 var(--verse-font);
   text-decoration: none;
-  opacity: 0.72;
-  transition: opacity 0.2s ease, background-color 0.2s ease;
+  white-space: nowrap;
+  transition: color 0.2s ease;
 }
 
-.iris-nav__link:hover {
-  opacity: 1;
-  background: rgba(28, 38, 51, 0.06);
-}
-
+.iris-nav__link:hover,
 .iris-nav__link.is-active {
-  opacity: 1;
-  background: rgba(181, 83, 60, 0.12);
-  color: var(--brick-deep);
+  color: var(--ivory);
+}
+
+/* Bulunulan sayfa: elle çekilmiş gibi kısa, hafif dalgalı pirinç çizgi */
+.iris-nav__link.is-active::after {
+  content: '';
+  position: absolute;
+  right: -0.15rem;
+  bottom: -0.05rem;
+  left: -0.2rem;
+  height: 0.45rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1.5 5.2C14 3.6 27 4.4 41 3.7S70 2.6 83 3.4c6 .4 11 .9 15.5 1.6' fill='none' stroke='%23d9c08a' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
 .iris-header__actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 1.6rem;
+  margin-left: auto;
 }
 
 .iris-lang {
   display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.4);
+  align-items: baseline;
+}
+
+.iris-lang__item {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.iris-lang__sep {
+  margin: 0 0.35rem;
+  color: rgba(244, 239, 230, 0.4);
+  font: 400 0.98rem / 1 var(--verse-font);
 }
 
 .iris-lang__btn {
-  min-width: 2.2rem;
-  min-height: 1.85rem;
-  padding: 0 0.55rem;
+  padding: 0.35rem 0.05rem;
   border: 0;
-  border-radius: 999px;
   background: transparent;
-  color: var(--ink);
-  font: 600 0.8rem/1 var(--serif);
-  letter-spacing: 0.1em;
+  color: rgba(244, 239, 230, 0.55);
+  font: 400 0.98rem / 1 var(--verse-font);
+  text-decoration: none;
   cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.iris-lang__btn:hover {
+  color: var(--ivory);
 }
 
 .iris-lang__btn[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--paper);
+  color: var(--ivory);
+  text-decoration: underline;
+  text-decoration-color: var(--brass-pale);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
 }
 
+.iris-signout {
+  padding: 0.35rem 0;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 239, 230, 0.66);
+  font: 400 0.98rem / 1 var(--verse-font);
+  text-decoration: underline;
+  text-decoration-color: rgba(244, 239, 230, 0.32);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+
+.iris-signout:hover {
+  color: var(--ivory);
+  text-decoration-color: var(--brass-pale);
+}
+
+/* Telefonda görünen "Menü" düğmesi */
+.iris-menu-toggle {
+  display: none;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-left: auto;
+  padding: 0 0.1rem;
+  border: 0;
+  background: transparent;
+  color: var(--ivory);
+  font: 400 1.08rem / 1 var(--verse-font);
+  text-decoration: underline;
+  text-decoration-color: rgba(217, 192, 138, 0.55);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.32em;
+  cursor: pointer;
+}
+
+.iris-menu-toggle[aria-expanded='true'] {
+  text-decoration-color: var(--brass-pale);
+  text-decoration-thickness: 2px;
+}
+
+/* Paylaşılan düğme: eski çerçevesiz kâğıt düğmesi, ince çizgili dikdörtgen */
 .iris-ghost-btn {
-  min-height: 2.1rem;
-  padding: 0 0.85rem;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0 1rem;
+  border: 1px solid rgba(28, 38, 51, 0.5);
+  border-radius: 2px;
   background: transparent;
   color: var(--ink);
-  font: 600 0.82rem/1 var(--serif);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 400 1rem / 1.1 var(--verse-font);
+  text-decoration: none;
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
@@ -144,12 +240,25 @@
   background: rgba(28, 38, 51, 0.05);
 }
 
+/* Odalar çubuğun arkasına kadar uzanır: üst kenarlık çubuğun yüksekliğinde
+   saydam bir şerittir, oda zemini (background-origin) onun altına da yayılır.
+   Böylece sayfaların kendi iç düzeni değişmez. */
+.iris-app .iris-main :is(.ink-room, .desk-room, .gallery-room, .login-room) {
+  margin-top: calc(-1 * (var(--bar-h) + var(--main-pad)));
+  border-top: var(--bar-h) solid transparent;
+  background-origin: border-box;
+}
+
+.iris-app .iris-main :is(.ink-room, .desk-room, .gallery-room, .login-room) {
+  min-height: 100vh;
+}
+
 /* ---------- Ana konteyner & başlıklar ---------- */
 
 .iris-main {
   width: min(100% - 2.5rem, 64rem);
   margin: 0 auto;
-  padding: 2.6rem 0 5rem;
+  padding: calc(var(--bar-h) + var(--main-pad)) 0 5rem;
 }
 
 .iris-page-head {
@@ -160,11 +269,12 @@
 .iris-eyebrow {
   margin: 0 0 0.55rem;
   color: var(--brick);
-  font-family: var(--serif);
-  font-size: 0.88rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-family: var(--verse-font);
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .iris-title {
@@ -204,44 +314,80 @@
   background: linear-gradient(180deg, rgba(181, 83, 60, 0.045), transparent 60%), var(--paper-card);
 }
 
+/* Ana düğme: kâğıda basılmış mühür mumu. Hafif yuvarlak köşe, üstte ince
+   bir ışık, altta basınç gölgesi; basılınca içe göçer. */
 .iris-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 2.85rem;
-  padding: 0 1.6rem;
-  border: 0;
-  border-radius: 999px;
-  background: var(--brick);
-  color: var(--paper);
-  font: 600 0.92rem/1 var(--serif);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  min-height: 2.9rem;
+  padding: 0 1.55rem;
+  border: 1px solid #5f1713;
+  border-radius: 3px;
+  background:
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 214, 190, 0.16), transparent 60%),
+    var(--seal);
+  color: #f7efdf;
+  font: 500 1.1rem / 1.1 var(--verse-font);
+  letter-spacing: 0.005em;
+  text-transform: none;
   text-decoration: none;
+  text-shadow: 0 -1px 0 rgba(70, 10, 6, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 205, 0.24),
+    inset 0 -2px 0 rgba(60, 8, 5, 0.3),
+    0 1px 2px rgba(20, 8, 6, 0.32);
   cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .iris-btn:hover:not(:disabled) {
-  background: var(--brick-deep);
-  transform: translateY(-1px);
+  background-color: var(--seal-deep);
+}
+
+.iris-btn:active:not(:disabled) {
+  background: var(--seal-press);
+  box-shadow:
+    inset 0 2px 4px rgba(40, 4, 2, 0.5),
+    inset 0 -1px 0 rgba(255, 226, 205, 0.08);
 }
 
 .iris-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
+  border-color: rgba(95, 23, 19, 0.5);
+  background: #b07a72;
+  color: rgba(247, 239, 223, 0.86);
+  text-shadow: none;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
+/* İkincil eylem: ince çizgili dikdörtgen (bağlantının belirsiz kalacağı yerde) */
 .iris-btn--secondary {
+  border-color: rgba(28, 38, 51, 0.5);
+  border-radius: 2px;
   background: transparent;
   color: var(--ink);
-  border: 1px solid var(--rule);
+  text-shadow: none;
+  box-shadow: none;
 }
 
 .iris-btn--secondary:hover:not(:disabled) {
-  background: rgba(28, 38, 51, 0.06);
+  background: rgba(28, 38, 51, 0.05);
   border-color: var(--ink);
+}
+
+.iris-btn--secondary:active:not(:disabled) {
+  background: rgba(28, 38, 51, 0.1);
+  box-shadow: none;
+}
+
+/* Odak: iç fildişi + dış mürekkep halka; hem koyu odada hem kâğıtta görünür */
+.iris-app .iris-btn:focus-visible,
+.iris-app .iris-ghost-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #f7efdf;
 }
 
 /* ---------- Giriş / Kayıt sekmeleri ---------- */
@@ -295,12 +441,14 @@
   gap: 0.3rem;
 }
 
+/* Alan etiketi: küçük italik, cümle düzeni (oda yapraklarındaki etiketlerle aynı) */
 .iris-field label {
-  font-family: var(--serif);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--verse-font);
+  font-size: 0.98rem;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
   opacity: 0.74;
 }
 
@@ -325,7 +473,7 @@
 .iris-field input:focus,
 .iris-field textarea:focus,
 .iris-field select:focus {
-  border-bottom-color: var(--brick);
+  border-bottom-color: var(--seal);
   outline: none;
 }
 
@@ -609,15 +757,100 @@
     letter-spacing: 0.08em;
   }
 
-  .iris-header {
-    width: calc(100% - 1.5rem);
+  .iris-app {
+    --bar-h: 3.6rem;
+    --main-pad: 1.8rem;
+  }
+
+  .iris-header__bar {
+    padding-inline: 1rem;
+  }
+
+  .iris-brand {
+    font-size: 1.5rem;
   }
 
   .iris-main {
     width: calc(100% - 1.5rem);
-    padding-top: 1.8rem;
+  }
+}
+
+/* Dar ekranda (telefon ve dar tablet) tek satır: solda isim, sağda "Menü";
+   bağlantılar, dil ve çıkış çubuğun altında açılan panelde. */
+@media (max-width: 979px) {
+  .iris-menu-toggle {
+    display: inline-flex;
   }
 
+  .iris-header__menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0.5rem 0 1.1rem;
+    padding-inline: inherit;
+    border-bottom: 1px solid rgba(217, 192, 138, 0.4);
+    background: #141a23;
+    box-shadow: 0 1.4rem 2rem -1.2rem rgba(0, 0, 0, 0.7);
+  }
+
+  .iris-header__menu.is-open {
+    display: flex;
+  }
+
+  .iris-nav {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .iris-nav__link {
+    padding: 0.6rem 0;
+    font-size: 1.22rem;
+  }
+
+  .iris-nav__link.is-active::after {
+    bottom: 0.25rem;
+  }
+
+  .iris-header__actions {
+    justify-content: space-between;
+    margin: 0.7rem 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid rgba(217, 192, 138, 0.22);
+  }
+
+  .iris-lang__btn,
+  .iris-lang__sep,
+  .iris-signout {
+    font-size: 1.05rem;
+  }
+
+  .iris-lang__btn,
+  .iris-signout {
+    min-height: 2.75rem;
+  }
+}
+
+@media (min-width: 980px) and (max-width: 1180px) {
+  .iris-header__bar {
+    gap: 1rem 1.6rem;
+  }
+
+  .iris-nav {
+    gap: 0.4rem 1.2rem;
+  }
+
+  .iris-header__actions {
+    gap: 1.1rem;
+  }
+}
+
+@media (max-width: 767px) {
   .desk-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -628,8 +861,33 @@
   }
 }
 
+@media (max-width: 979px) and (prefers-reduced-motion: no-preference) {
+  .iris-header__menu.is-open {
+    animation: iris-menu-in 0.18s ease-out both;
+  }
+}
+
+@keyframes iris-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stamp-seal {
     animation: none;
+  }
+
+  .iris-nav__link,
+  .iris-lang__btn,
+  .iris-signout,
+  .iris-btn,
+  .iris-ghost-btn {
+    transition: none;
   }
 }

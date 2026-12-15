@@ -85,7 +85,7 @@
 .invitation .verse--window {
   top: 37%;
   left: 17vw;
-  max-width: min(42rem, 48vw);
+  max-width: min(50rem, 56vw);
 }
 
 /* Sağ altta kart ve zarf var: etiket sol alta gelir. */

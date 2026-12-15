@@ -1,0 +1,673 @@
+/* ---------- Mektup arkadaşı: mürekkep odasında fildişi kâğıtlar ----------
+   room.css içindeki oda ve yaprak dilini kullanır; burada yalnızca bu bölüme özgü parçalar var.
+   Her bölümün kendi kâğıdı var: gelen istek bir mektup, eşleşme bir zarf yüzü,
+   öneri antetli küçük bir fiş, bekleyen istekler duvara yazılmış bir liste. */
+
+.pal-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.6rem 3rem;
+}
+
+.pal-head .ink-room__lead {
+  max-width: 38rem;
+}
+
+.pal-sums {
+  margin-right: 0.6rem;
+}
+
+.pal-section {
+  margin-top: 4.5rem;
+}
+
+.pal-section__hint {
+  max-width: 40rem;
+  margin: 0.7rem 0 0;
+  font-size: 1.08rem;
+  line-height: 1.5;
+  opacity: 0.82;
+}
+
+/* İkincil bölümlerin başlığı biraz daha küçük */
+.ink-room__subtitle.pal-section__minor {
+  font-size: clamp(1.6rem, 2.4vw, 1.95rem);
+}
+
+.pal-letters,
+.pal-envelopes,
+.pal-slips {
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Ortak: kişi, bilgiler, eylemler ---------- */
+
+.pal-who__name {
+  margin: 0;
+  font: italic 500 1.95rem / 1.05 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.pal-who__place {
+  margin: 0.3rem 0 0;
+  font-size: 1.04rem;
+  color: rgba(28, 38, 51, 0.72);
+}
+
+.pal-who__bio {
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pal-facts {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sheet-rule);
+}
+
+.pal-facts div {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr);
+  gap: 0.8rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.pal-facts dt {
+  font-style: italic;
+  color: rgba(28, 38, 51, 0.66);
+}
+
+.pal-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.3rem;
+  margin-top: 0.3rem;
+}
+
+.pal-letter .iris-btn,
+.pal-envelope .iris-btn,
+.pal-slip .iris-btn,
+.pal-settings .iris-btn {
+  min-height: 2.6rem;
+  padding: 0 1.3rem;
+}
+
+.pal-panel {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--sheet-rule);
+}
+
+.pal-panel p {
+  margin: 0;
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.pal-panel__hint {
+  color: rgba(28, 38, 51, 0.72);
+}
+
+.pal-panel__count {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pal-feedback {
+  min-height: 1.3em;
+  margin: 0.9rem 0 0;
+  font-size: 1.02rem;
+  color: #2f5d43;
+}
+
+.pal-letter .pal-feedback,
+.pal-envelope .pal-feedback,
+.pal-slip .pal-feedback {
+  min-height: 0;
+  margin: 0;
+}
+
+.pal-feedback.is-error {
+  color: var(--brick-deep, #98422d);
+}
+
+.room-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- 1. Gelen istek: solda çizgili kâğıda yazılmış not, sağda yazan ---------- */
+
+.pal-letters {
+  display: grid;
+  gap: 2.6rem;
+}
+
+.pal-letter {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  color: var(--ink);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem),
+    var(--sheet);
+  box-shadow:
+    0 0.1rem 0.3rem rgba(0, 0, 0, 0.4),
+    0 2rem 2.6rem -1.5rem rgba(0, 0, 0, 0.75);
+}
+
+.pal-letters li:nth-child(odd) .pal-letter {
+  transform: rotate(-0.35deg);
+}
+
+.pal-letters li:nth-child(even) .pal-letter {
+  transform: rotate(0.3deg);
+}
+
+.pal-letter :focus-visible {
+  outline-color: var(--seal, #9e2b25);
+}
+
+.pal-letter__note {
+  display: grid;
+  align-content: start;
+  gap: 1.2rem;
+  padding: 2rem 2.2rem 1.8rem;
+}
+
+/* Not: kırmızı kenar çizgisi ve yazı satırları */
+.pal-note {
+  margin: 0;
+  padding: 0 0 0 1rem;
+  border-left: 1px solid rgba(158, 43, 37, 0.45);
+  font: italic 400 1.32rem / 2.1rem var(--serif);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 calc(2.1rem - 1px),
+    rgba(28, 38, 51, 0.16) calc(2.1rem - 1px) 2.1rem
+  );
+}
+
+.pal-letter__meta {
+  margin: 0;
+  font-size: 0.98rem;
+  font-style: italic;
+  color: rgba(28, 38, 51, 0.68);
+}
+
+.pal-letter__side {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  padding: 2rem 2.2rem 1.8rem;
+  border-left: 1px solid var(--sheet-rule);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- 2. Eşleşme: zarf yüzü; solda kişi, sağda pul yeri ve adres ---------- */
+
+.pal-envelopes {
+  display: grid;
+  gap: 2.4rem;
+}
+
+.pal-envelope {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 1.4rem 2.6rem;
+  padding: 2.4rem 2.2rem 2rem;
+  color: var(--ink);
+  /* kapak çizgileri: üstte iki ince köşegen */
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - 1px), rgba(28, 38, 51, 0.12) 50%, transparent calc(50% + 1px))
+      left top / 50% 2.6rem no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), rgba(28, 38, 51, 0.12) 50%, transparent calc(50% + 1px))
+      right top / 50% 2.6rem no-repeat,
+    #ede2c8;
+  box-shadow:
+    0 0.1rem 0.3rem rgba(0, 0, 0, 0.4),
+    0 1.8rem 2.4rem -1.4rem rgba(0, 0, 0, 0.75);
+}
+
+.pal-envelopes li:nth-child(odd) .pal-envelope {
+  transform: rotate(0.4deg);
+}
+
+.pal-envelopes li:nth-child(even) .pal-envelope {
+  transform: rotate(-0.3deg);
+}
+
+.pal-envelope :focus-visible {
+  outline-color: var(--seal, #9e2b25);
+}
+
+.pal-envelope__who {
+  display: grid;
+  align-content: start;
+  gap: 0.8rem;
+  padding-top: 1rem;
+}
+
+.pal-envelope__face {
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: 15rem;
+  padding: 7rem 0 0.4rem;
+}
+
+.pal-envelope__stamp {
+  position: absolute;
+  top: 0.4rem;
+  right: 0;
+  width: 4.4rem;
+  height: 5.2rem;
+  border: 1.5px dashed rgba(28, 38, 51, 0.38);
+  background: rgba(251, 246, 234, 0.6);
+  transform: rotate(2deg);
+}
+
+/* Adres: zarfa yazılmış gibi, her satır kendi çizgisinin üstünde */
+.pal-address {
+  display: grid;
+  font: normal 500 1.25rem / 2.1rem var(--serif);
+  overflow-wrap: anywhere;
+}
+
+.pal-address span {
+  border-bottom: 1px solid rgba(28, 38, 51, 0.22);
+}
+
+/* ---------- 3. Öneri: antetli fiş; ad ve şehir ortada, altında çift çizgi ---------- */
+
+.pal-slips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2.6rem 2.2rem;
+}
+
+.pal-slips li {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 24rem;
+}
+
+.pal-slip {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.6rem 1.6rem 1.5rem;
+  color: var(--ink);
+  background: #fbf6ea;
+  box-shadow:
+    0 0 0 1px rgba(28, 38, 51, 0.05),
+    0 0.1rem 0.25rem rgba(0, 0, 0, 0.38),
+    0 1.2rem 1.7rem -0.9rem rgba(0, 0, 0, 0.7);
+}
+
+/* Fişler masaya farklı açılarla bırakılmış gibi durur */
+.pal-slips li:nth-child(4n + 1) .pal-slip {
+  transform: rotate(-1deg);
+}
+
+.pal-slips li:nth-child(4n + 2) {
+  margin-top: 1.1rem;
+}
+
+.pal-slips li:nth-child(4n + 2) .pal-slip {
+  transform: rotate(0.7deg);
+}
+
+.pal-slips li:nth-child(4n + 3) .pal-slip {
+  transform: rotate(-0.3deg);
+}
+
+.pal-slips li:nth-child(4n) {
+  margin-top: 0.5rem;
+}
+
+.pal-slips li:nth-child(4n) .pal-slip {
+  transform: rotate(1.1deg);
+}
+
+.pal-slip :focus-visible {
+  outline-color: var(--seal, #9e2b25);
+}
+
+.pal-slip .pal-who {
+  padding-bottom: 0.8rem;
+  border-bottom: 3px double rgba(28, 38, 51, 0.35);
+  text-align: center;
+}
+
+.pal-slip .pal-who__name {
+  font-size: 1.85rem;
+}
+
+.pal-slip .pal-facts {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pal-slip .pal-facts div {
+  grid-template-columns: 5.6rem minmax(0, 1fr);
+  font-size: 0.97rem;
+}
+
+.pal-slip__meta {
+  margin: 0;
+  font-size: 0.98rem;
+  font-style: italic;
+  color: rgba(28, 38, 51, 0.7);
+}
+
+/* Öneri yoksa: duvara yazılmış not ve bir sonraki adım */
+.pal-empty {
+  max-width: 36rem;
+  margin-top: 1.4rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid rgba(217, 192, 138, 0.55);
+}
+
+.pal-empty p {
+  margin: 0 0 0.6rem;
+  font-size: 1.08rem;
+  line-height: 1.5;
+  opacity: 0.86;
+}
+
+.pal-empty .room-link {
+  font-size: 1.08rem;
+}
+
+/* ---------- 4. Yanıt bekleyen istekler: duvara yazılmış sade liste ---------- */
+
+.pal-waiting {
+  display: grid;
+  gap: 0.55rem;
+  max-width: 40rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pal-waiting li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1.5rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid rgba(244, 239, 230, 0.2);
+  font-size: 1.1rem;
+}
+
+.pal-waiting__meta {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+/* ---------- 5. Tercihler ve kapalı bölüm ---------- */
+
+.pal-prefs {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 1.6rem 3.5rem;
+  margin-top: 5.5rem;
+  padding-top: 3rem;
+  border-top: 1px solid rgba(244, 239, 230, 0.14);
+}
+
+.pal-closed {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 2rem 3.5rem;
+  margin-top: 3rem;
+}
+
+/* Nasıl işler: numaralı üç kısa satır */
+.pal-steps {
+  display: grid;
+  gap: 1.3rem;
+  margin: 0;
+  padding: 0.4rem 0 0;
+  list-style: none;
+  counter-reset: pal-step;
+}
+
+.pal-steps li {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr);
+  gap: 0.6rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  counter-increment: pal-step;
+}
+
+.pal-steps li::before {
+  content: counter(pal-step);
+  font: italic 500 2rem / 0.9 var(--serif);
+  color: var(--brass-pale);
+}
+
+.pal-langs {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pal-langs legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font: italic 500 1.25rem / 1.2 var(--serif);
+}
+
+.pal-langs__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 4.5rem;
+  gap: 1.4rem;
+  align-items: end;
+}
+
+.pal-langs .room-link {
+  justify-self: start;
+}
+
+.pal-consents {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.pal-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: start;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.pal-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--seal, #9e2b25);
+}
+
+.pal-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.5rem;
+}
+
+.pal-settings__blocked,
+.pal-settings__foot {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: rgba(28, 38, 51, 0.72);
+}
+
+.pal-settings__blocked p {
+  margin: 0 0 0.5rem;
+}
+
+.pal-settings__blocked .room-link {
+  font-size: 1.04rem;
+}
+
+/* ---------- Orta genişlik ---------- */
+
+@media (max-width: 900px) {
+  .pal-letter,
+  .pal-envelope,
+  .pal-prefs,
+  .pal-closed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pal-letter__side {
+    border-top: 1px solid var(--sheet-rule);
+    border-left: 0;
+  }
+
+  .pal-envelope__face {
+    min-height: 0;
+    padding-top: 6rem;
+  }
+
+  .pal-closed .pal-settings,
+  .pal-prefs .pal-settings {
+    max-width: 40rem;
+  }
+}
+
+/* ---------- Mobil ---------- */
+
+@media (max-width: 767px) {
+  .pal-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.4rem;
+  }
+
+  .pal-sums {
+    justify-self: start;
+    margin: 0 0 0 0.3rem;
+  }
+
+  .pal-section {
+    margin-top: 3.2rem;
+  }
+
+  .pal-letters li .pal-letter,
+  .pal-envelopes li .pal-envelope {
+    transform: none;
+  }
+
+  .pal-letter__note,
+  .pal-letter__side {
+    padding: 1.4rem 1.2rem 1.3rem;
+  }
+
+  .pal-note {
+    font-size: 1.2rem;
+    line-height: 1.95rem;
+    background-image: repeating-linear-gradient(
+      180deg,
+      transparent 0 calc(1.95rem - 1px),
+      rgba(28, 38, 51, 0.16) calc(1.95rem - 1px) 1.95rem
+    );
+  }
+
+  .pal-envelope {
+    padding: 2rem 1.2rem 1.4rem;
+  }
+
+  .pal-envelope__stamp {
+    width: 3.6rem;
+    height: 4.3rem;
+  }
+
+  .pal-envelope__face {
+    padding-top: 5rem;
+  }
+
+  .pal-address {
+    font-size: 1.15rem;
+  }
+
+  .pal-slips {
+    gap: 2rem;
+  }
+
+  .pal-slips li {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .pal-slips li:nth-child(n) {
+    margin-top: 0;
+  }
+
+  .pal-slips li:nth-child(odd) .pal-slip {
+    transform: rotate(-0.5deg);
+  }
+
+  .pal-slips li:nth-child(even) .pal-slip {
+    transform: rotate(0.5deg);
+  }
+
+  .pal-slip {
+    padding: 1.3rem 1.2rem 1.3rem;
+  }
+
+  .pal-prefs {
+    margin-top: 4rem;
+    padding-top: 2.4rem;
+  }
+
+  .pal-langs__row {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.9rem 1rem;
+  }
+
+  .pal-langs__row > .room-link {
+    grid-column: 1 / -1;
+  }
+
+  .pal-facts div {
+    grid-template-columns: 5.4rem minmax(0, 1fr);
+  }
+}
+
+/* Not sütununda kalan süre kâğıdın altına iner; boş geri bildirim satırı yer kaplamaz */
+.pal-letter__note {
+  align-content: space-between;
+}
+
+.pal-feedback:empty {
+  min-height: 0;
+  margin: 0;
+}
