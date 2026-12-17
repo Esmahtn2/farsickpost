@@ -1,0 +1,185 @@
+/* ---------- Giriş sonrası sayfaların resimli başlık şeridi, renk ve geçiş ----------
+   Hikâyedeki tablolar sayfanın en üstünde, kenarları gökyüzüne eriyen bir şerit olur;
+   başlık onun önünde durur. Zemin hikâyenin gökyüzüne (turkuaz → kremsi ufuk) yaklaşır,
+   hava postası şeridi yedi renkli gökkuşağı çizgisine döner, sayfa değişirken kısa bir
+   gökkuşağı süpürmesi geçer. Hareket azaltma tercihinde süpürme ve soluma kapalıdır. */
+
+.iris-app {
+  position: relative;
+  --rainbow: linear-gradient(90deg, #e8505b, #f2894a, #f6c453, #7cc47a, #4fb3c9, #4f7bd0, #9a6ad0);
+  --airmail: var(--rainbow);
+}
+
+/* ---------- Hikâyenin gökyüzü: soluk menekşeden turkuaza ---------- */
+
+.iris-app[data-season='winter'] {
+  --sky-top: #b3d2e6;
+  --sky-horizon: #e6ecf2;
+}
+.iris-app[data-season='spring'] {
+  --sky-top: #c1d4e8;
+  --sky-horizon: #f0e2e8;
+}
+.iris-app[data-season='summer'] {
+  --sky-top: #aed5e4;
+  --sky-horizon: #f6e6d0;
+}
+.iris-app[data-season='autumn'] {
+  --sky-top: #c4d6e2;
+  --sky-horizon: #f2e3cc;
+}
+
+/* ---------- Resimli şerit ---------- */
+
+.iris-band {
+  display: none;
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: min(56vh, 38rem);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: var(--band-small, none);
+  background-size: cover;
+  background-position: center 36%;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 42%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 42%, transparent 100%);
+}
+
+/* Koyu lacivert başlıklar okunsun diye üstte hafif açık bir örtü */
+.iris-band::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(246, 248, 250, 0.62), rgba(246, 248, 250, 0.2) 75%);
+}
+
+.iris-app:has(.day-room, .ink-room) .iris-band {
+  display: block;
+}
+
+@media (min-width: 900px) {
+  .iris-band {
+    background-image: var(--band-img, var(--band-small, none));
+  }
+}
+
+/* Sayfa → tablo. Küçük ekran için 1280 genişlik, geniş ekran için büyük dosya. */
+.iris-app[data-page='desk'] {
+  --band-small: url('/assets/v2/kolos-1280.jpg');
+  --band-img: url('/assets/v2/kolos.jpg');
+}
+.iris-app[data-page='stamp'] {
+  --band-small: url('/assets/v2/muhur-1280.jpg');
+  --band-img: url('/assets/v2/muhur.jpg');
+}
+.iris-app[data-page='cards'] {
+  --band-small: url('/assets/v2/yol-1-1280.jpg');
+  --band-img: url('/assets/v2/yol-1.jpg');
+}
+.iris-app[data-page='atlas'] {
+  --band-small: url('/assets/v2/yol-2-1280.jpg');
+  --band-img: url('/assets/v2/yol-2.jpg');
+}
+.iris-app[data-page='album'],
+.iris-app[data-page='ledger'] {
+  --band-small: url('/assets/v2/yol-3-1280.jpg');
+  --band-img: url('/assets/v2/yol-3.jpg');
+}
+.iris-app[data-page='gallery'],
+.iris-app[data-page='salon'] {
+  --band-small: url('/assets/v2/toprak-1280.jpg');
+  --band-img: url('/assets/v2/toprak.jpg');
+}
+.iris-app[data-page='penpals'],
+.iris-app[data-page='profile'],
+.iris-app[data-page='settings'] {
+  --band-small: url('/assets/v2/davet-1280.jpg');
+  --band-img: url('/assets/v2/davet.jpg');
+}
+.iris-app[data-page='summary'] {
+  --band-small: url('/assets/v2/kolos-1280.jpg');
+  --band-img: url('/assets/v2/kolos.jpg');
+}
+
+/* Gece: şerit sönük ve koyu */
+.iris-app[data-theme='night'] .iris-band {
+  opacity: 0.3;
+  filter: saturate(0.7) brightness(0.55);
+}
+.iris-app[data-theme='night'] .iris-band::after {
+  background: linear-gradient(180deg, rgba(13, 20, 34, 0.5), rgba(13, 20, 34, 0.05) 70%);
+}
+
+/* Şeridin üstünde kalması için ana alan katmanlı */
+.iris-app .iris-main {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Gazete küpürü yalnız Sergi'de ----------
+   Öteki sayfalarda açıklama sade, italik bir giriş yazısıdır. */
+
+.iris-app .iris-main :is(.dk-lead, .ink-room__lead) {
+  max-width: 34rem;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  transform: none;
+  filter: none;
+  font-style: italic;
+  font-size: 1.12rem;
+  line-height: 1.55;
+  color: var(--day-ink, #1b2b45);
+  text-shadow:
+    0 0 0.5em rgba(246, 248, 250, 0.95),
+    0 0 0.18em rgba(246, 248, 250, 0.9);
+}
+
+.iris-app .iris-main :is(.dk-lead, .ink-room__lead)::before,
+.iris-app .iris-main :is(.dk-lead, .ink-room__lead)::after {
+  content: none;
+}
+
+/* ---------- Sayfa geçişi: kısa gökkuşağı süpürmesi ---------- */
+
+.iris-sweep {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46vw;
+  pointer-events: none;
+  background: var(--rainbow);
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 35%, #000 65%, transparent);
+  transform: translateX(-60vw) skewX(-14deg);
+  animation: iris-sweep 0.95s cubic-bezier(0.55, 0, 0.25, 1) forwards;
+}
+
+@keyframes iris-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-60vw) skewX(-14deg);
+  }
+  18% {
+    opacity: 0.5;
+  }
+  82% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(112vw) skewX(-14deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-sweep {
+    display: none;
+  }
+}

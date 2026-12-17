@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
+/* Kar tanesi çizimi: şeffaf zeminli küçük bir görsel, yüklenene kadar çizilmez. */
+const SNOW_IMG = new Image();
+SNOW_IMG.src = '/assets/snowflake-96.png';
+
 /* Gündüz: mevsime göre bir tür; gece: yıldızlar (yazın ateşböcekleri de). */
 const DAY_KIND = { winter: 'snow', spring: 'petal', summer: 'mote', autumn: 'leaf' };
 const LEAF_COLORS = ['#c98a45', '#b5533c', '#d9b25a'];
@@ -17,6 +21,7 @@ function makeParticle(kind, w, h, scatter) {
         vy: [16, 30, 52][depth] * rand(0.85, 1.15),
         sway: rand(10, 28) * (0.6 + depth * 0.4),
         speed: rand(0.4, 0.9),
+        spin: rand(-0.7, 0.7),
       });
       break;
     }
@@ -48,8 +53,10 @@ function buildParticles(theme, season, w, h) {
     for (let i = 0; i < stars; i++) list.push(makeParticle('star', w, h, true));
     if (season === 'summer') for (let i = 0; i < 14; i++) list.push(makeParticle('firefly', w, h, true));
   } else {
-    const count = Math.round(Math.min(130, Math.max(55, area / 12000)));
     const kind = DAY_KIND[season] || 'snow';
+    // Kar tanesi görseli büyük ve ayrıntılı: daha az tane yeter.
+    const base = Math.round(Math.min(130, Math.max(55, area / 12000)));
+    const count = kind === 'snow' ? Math.round(base * 0.55) : base;
     for (let i = 0; i < count; i++) list.push(makeParticle(kind, w, h, true));
   }
   return list;
@@ -122,14 +129,15 @@ function drawParticle(ctx, p, t, w, dayTone) {
   const fade = edgeFade(p.x, w);
   switch (p.kind) {
     case 'snow':
-      ctx.globalAlpha = [0.55, 0.8, 0.97][p.depth] * fade;
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = 'rgba(110, 140, 185, 0.55)';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      if (SNOW_IMG.complete && SNOW_IMG.naturalWidth) {
+        const size = p.r * 7;
+        ctx.globalAlpha = [0.75, 0.92, 1][p.depth] * fade;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.drawImage(SNOW_IMG, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      }
       break;
     case 'petal':
       ctx.globalAlpha = 0.8 * fade;

@@ -8,6 +8,7 @@ import '../styles/day.css';
 import '../styles/day-ink.css';
 import '../styles/sky.css';
 import '../styles/night.css';
+import '../styles/band.css';
 
 const LANGS = ['tr', 'en'];
 
@@ -25,6 +26,16 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
   const theme = path === '/print' ? 'day' : chosenTheme;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
+  // Sayfa adı (resimli şerit için) ve sayfa değişince kısa gökkuşağı süpürmesi
+  const page = path.startsWith('/@') ? 'salon' : path.replace(/^\//, '') || 'desk';
+  const prevPath = useRef(path);
+  const [sweepKey, setSweepKey] = useState(0);
+  useEffect(() => {
+    if (prevPath.current !== path) {
+      prevPath.current = path;
+      setSweepKey((k) => k + 1);
+    }
+  }, [path]);
   const toggleRef = useRef(null);
   const headerRef = useRef(null);
 
@@ -76,10 +87,12 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
   };
 
   return (
-    <div className="iris-app" data-theme={theme} data-season={season}>
+    <div className="iris-app" data-theme={theme} data-season={season} data-page={page}>
       <div className="iris-sky" aria-hidden="true">
         <AmbientSky theme={theme} season={season} />
       </div>
+      <div className="iris-band" aria-hidden="true" />
+      {sweepKey > 0 ? <div className="iris-sweep" key={sweepKey} aria-hidden="true" /> : null}
       <header className="iris-header" ref={headerRef}>
         <div className="iris-header__bar">
           <a

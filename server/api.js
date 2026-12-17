@@ -22,6 +22,7 @@ import {
   stampCardFor,
 } from './matching.js';
 import { isMailConfigured, sendStampedEmail } from './mailer.js';
+import { stripImageMetadata } from './imageClean.js';
 import { pickPrompt } from './prompts.js';
 import { distanceKm, resolveCityCoords } from './atlas.js';
 import { buildStampBook, continentOf, longestMonthStreak, markStampsSeen, syncEarnedStamps } from './stamps.js';
@@ -58,7 +59,12 @@ function parseCookies(header) {
     if (idx < 0) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) out[key] = decodeURIComponent(val);
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      // Bozuk kodlanmış çerez yok sayılır; istek anonim devam eder.
+    }
   }
   return out;
 }
@@ -254,7 +260,16 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, pu
       sentAt: row.sent_at,
       stampedAt: row.stamped_at,
       thankYouNote: row.thank_you_note,
-      photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+      // Kamuya açık duvarda, duvarı gizli olan karşı tarafın eklediği fotoğraf da gösterilmez.
+      photoUrl:
+        row.photo_path &&
+        !(
+          publicView &&
+          (row.photo_by ?? row.recipient_id) !== user.id &&
+          (isSent ? row.recipient_public : row.sender_public) !== 1
+        )
+          ? `/uploads/${row.photo_path}`
+          : null,
       photoMine: viewerId ? isPhotoMine(row, viewerId) : false,
       isFavorite: favIds.has(row.id),
       // Paylaşılabilir görselde karşı tarafın şehri yalnızca onun duvarı açıksa yazılır.
@@ -343,9 +358,13 @@ function saveCardPhoto(dataUrl) {
     return { ok: false, error: 'invalid_image' };
   }
 
+  // Konum (GPS), kamera ve metin bilgisi diske yazılmadan önce ayıklanır; ayıklanamayan dosya reddedilir.
+  const clean = stripImageMetadata(mime, buffer);
+  if (!clean) return { ok: false, error: 'invalid_image' };
+
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
-  writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+  writeFileSync(path.join(UPLOADS_DIR, filename), clean);
   return { ok: true, filename };
 }
 
@@ -1046,7 +1065,9 @@ export function createAppRouter() {
     // Bugünün kartı: aynı sergi kuralları, yalnızca fotoğraflı kartlar. Seçim İstanbul takvim gününün
     // karmasından gelir; böylece gün boyunca herkes aynı kartı görür. Bugün damgalananlar ertesi güne kalır.
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
-    const photoFilter = "AND c.photo_path IS NOT NULL AND c.photo_path != ''";
+    // Göndericinin eklediği fotoğraf, göndericinin duvarı kapalıysa sergilenmez (bugünün kartı için de).
+    const photoFilter =
+      "AND c.photo_path IS NOT NULL AND c.photo_path != '' AND NOT (COALESCE(c.photo_by, c.recipient_id) = c.sender_id AND COALESCE(s.salon_public, 0) != 1)";
     let photoRows = db
       .prepare(`${gallerySelect} ${photoFilter} AND c.stamped_at < ? ORDER BY c.id`)
       .all(today);
@@ -1077,7 +1098,10 @@ export function createAppRouter() {
         travelDays: daysBetween(row.sent_at, row.stamped_at || undefined),
         stampedAt: row.stamped_at,
         thankYouNote: row.thank_you_note,
-        photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+        photoUrl:
+          row.photo_path && !((row.photo_by ?? row.recipient_id) === row.sender_id && !senderPublic)
+            ? `/uploads/${row.photo_path}`
+            : null,
       };
     };
     const cards = rows.map(toCard);

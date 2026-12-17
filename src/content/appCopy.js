@@ -13,7 +13,7 @@ export const appCopy = {
     brand: 'Sent by Iris',
     nav: {
       story: 'Hikâye',
-      desk: 'Yazı Masası',
+      desk: 'Gönder',
       stamp: 'Damgala',
       atlas: 'Harita',
       gallery: 'Sergi',
@@ -32,7 +32,6 @@ export const appCopy = {
       menu: 'Menü',
     },
     login: {
-      eyebrow: 'Giriş',
       loginTitle: 'Tekrar hoş geldin.',
       registerTitle: 'Aramıza katıl.',
       loginLead: 'E-posta adresin ve şifrenle giriş yap.',
@@ -43,7 +42,7 @@ export const appCopy = {
       noAccount: 'İlk kez mi geliyorsun?',
       haveAccount: 'Zaten hesabın var mı?',
       nameLabel: 'Görünen adın',
-      namePlaceholder: 'Esma',
+      namePlaceholder: 'Adın ya da takma adın',
       emailLabel: 'E-posta',
       emailPlaceholder: 'ad@ornek.com',
       passwordLabel: 'Şifre',
@@ -62,7 +61,6 @@ export const appCopy = {
       },
     },
     desk: {
-      eyebrow: 'Yazı Masası',
       title: 'Yeni bir zarf aç.',
       lead: 'Her zarfta tanımadığın bir üyenin adresi var. Kartını yaz, İris Kodunu kartın üstüne ekle ve postaya ver.',
       slotsLabel: 'Yoldaki kartların',
@@ -141,7 +139,6 @@ export const appCopy = {
       },
     },
     ledger: {
-      eyebrow: 'Profil ve adres',
       title: 'Profilin, adresin ve sergi duvarın.',
       welcomeNote: 'Hoş geldin. İlk zarfını açmak için adını, şehrini ve posta adresini kaydet.',
       profileTitle: 'Profilin',
@@ -169,7 +166,7 @@ export const appCopy = {
       addrCountry: 'Ülke',
       saveBtn: 'Kaydet',
       saving: 'Kaydediliyor…',
-      saved: "Kaydedildi. Artık Yazı Masası'ndan zarf açabilirsin.",
+      saved: "Kaydedildi. Artık Gönder sayfasından zarf açabilirsin.",
       saveError: 'Zorunlu alanları doldur: ad, şehir, zarftaki ad ve adres.',
       galleryReceived: 'Gelen kartlar',
       gallerySent: 'Ulaşan kartların',
@@ -193,7 +190,6 @@ export const appCopy = {
       expiredTag: 'Süresi doldu',
     },
     gallery: {
-      eyebrow: 'Sergi',
       title: 'Yerine ulaşan kartlar.',
       filterAll: 'Hepsi',
       filterLabel: 'Alıcı ülkeye göre süz',
@@ -209,7 +205,7 @@ export const appCopy = {
       placardRoute: (fig, from, to) => `Fig. ${fig}, ${trRoute(from, to)}`,
       placardMeta: (days, km) => `${days} gün yolda, ${km} km`,
       emptyTitle: 'Bu duvar henüz boş. İlk kart seninki olsun.',
-      emptyCta: "Yazı Masası'na git",
+      emptyCta: "Gönder sayfasına git",
       anonymousSender: 'Bir üye',
       openCardAria: (fig, from, to) => `Fig. ${fig}, ${trRoute(from, to)} giden kartı büyüt`,
       photoAlt: (from, to, code) => `${trRoute(from, to)} giden kartpostal (${code})`,
@@ -265,7 +261,7 @@ export const appCopy = {
       arrivedIn: (d) => `${d} günde ulaştı`,
       // Haritada seçili kartın rotası (yalnızca şehir adları).
       route: (from, to) => trRoute(from, to),
-      emptyMap: "Bu filtrede henüz yol yok. Yazı Masası'ndan ilk zarfını açınca kartının yolu burada görünür.",
+      emptyMap: "Bu filtrede henüz yol yok. Gönder sayfasından ilk zarfını açınca kartının yolu burada görünür.",
       stampsTitle: 'Pul Defteri',
       stampsLead: 'Pulu kartı gönderince değil, alıcısı damgalayınca kazanırsın. Her seri kendi hızında ilerler.',
       stampsUnlocked: (n, total) => `${n} / ${total} pul kazanıldı`,
@@ -437,8 +433,8 @@ export const appCopy = {
       expiredNote:
         '60 gün içinde damgalanmayan kartlar buraya gelir ve yerine yeni bir kart gönderebilirsin. Kart bir yıl içinde ulaşıp damgalanırsa Ulaşan listesine geçer.',
       empty: {
-        sent: "Henüz kart göndermedin. İlk zarfını Yazı Masası'ndan açabilirsin.",
-        traveling: "Yolda kartın yok. Yazı Masası'ndan yeni bir zarf açabilirsin.",
+        sent: "Henüz kart göndermedin. İlk zarfını Gönder sayfasından açabilirsin.",
+        traveling: "Yolda kartın yok. Gönder sayfasından yeni bir zarf açabilirsin.",
         arrived: 'Henüz alıcısına ulaşan bir kartın yok. Alıcın kodu damgalayınca kart burada görünür.',
         received: 'Henüz damgaladığın bir kart yok. Kutuna kart gelince kodunu Damgala sayfasına gir.',
         expired: 'Süresi dolan kartın yok.',
@@ -490,7 +486,7 @@ export const appCopy = {
       save: 'Kaydet',
       saving: 'Kaydediliyor…',
       saved: 'Kaydedildi.',
-      savedReady: "Kaydedildi. Artık Yazı Masası'ndan zarf açabilirsin.",
+      savedReady: "Kaydedildi. Artık Gönder sayfasından zarf açabilirsin.",
       errors: {
         displayName: 'Görünen adını yaz (en az 2 harf).',
         city: 'Şehrini yaz.',
@@ -639,8 +635,8 @@ export const appCopy = {
       loadError: 'Özet yüklenemedi. Sayfayı yenileyip yeniden dene.',
       emptyTitle: 'Bu yıl henüz yerine ulaşan bir kartın yok.',
       emptyBody:
-        "Yazı Masası'ndan bir zarf aç ve kartını postaya ver. Alıcın kodu damgalayınca yılın burada birikmeye başlar. Sana gelen bir kartı damgalaman da sayılır.",
-      emptyCta: "Yazı Masası'na git",
+        "Gönder sayfasından bir zarf aç ve kartını postaya ver. Alıcın kodu damgalayınca yılın burada birikmeye başlar. Sana gelen bir kartı damgalaman da sayılır.",
+      emptyCta: "Gönder sayfasına git",
       back: 'Kartlarıma dön',
       captions: { road: 'Yol', cards: 'Kartlar', places: 'Yerler', longest: 'En uzun yol', speed: 'Hız', calendar: 'Takvim' },
       km: (km) => `${km} km`,
@@ -718,7 +714,7 @@ export const appCopy = {
     brand: 'Sent by Iris',
     nav: {
       story: 'Story',
-      desk: 'Writing desk',
+      desk: 'Send',
       stamp: 'Postmark',
       atlas: 'Map',
       gallery: 'Gallery',
@@ -737,7 +733,6 @@ export const appCopy = {
       menu: 'Menu',
     },
     login: {
-      eyebrow: 'Sign in',
       loginTitle: 'Welcome back.',
       registerTitle: 'Come and join us.',
       loginLead: 'Sign in with your email and password.',
@@ -767,7 +762,6 @@ export const appCopy = {
       },
     },
     desk: {
-      eyebrow: 'Writing desk',
       title: 'Open a new envelope.',
       lead: 'Each envelope holds the address of a member you have never met. Write your card, add the Iris Code and drop it in the post.',
       slotsLabel: 'Cards on the road',
@@ -846,7 +840,6 @@ export const appCopy = {
       },
     },
     ledger: {
-      eyebrow: 'Profile and address',
       title: 'Your profile, address and gallery wall.',
       welcomeNote: 'Welcome. Save your name, city and postal address to open your first envelope.',
       profileTitle: 'Your profile',
@@ -874,7 +867,7 @@ export const appCopy = {
       addrCountry: 'Country',
       saveBtn: 'Save',
       saving: 'Saving…',
-      saved: 'Saved. You can now open an envelope at the Writing desk.',
+      saved: 'Saved. You can now open an envelope on the Send page.',
       saveError: 'Fill in the required fields: name, city, name on the envelope and address.',
       galleryReceived: 'Cards received',
       gallerySent: 'Your cards that arrived',
@@ -898,7 +891,6 @@ export const appCopy = {
       expiredTag: 'Expired',
     },
     gallery: {
-      eyebrow: 'Gallery',
       title: 'Cards that made it.',
       filterAll: 'All',
       filterLabel: 'Filter by destination country',
@@ -914,7 +906,7 @@ export const appCopy = {
       placardRoute: (fig, from, to) => `Fig. ${fig}, ${enRoute(from, to)}`,
       placardMeta: (days, km) => `${days} days on the road, ${km} km`,
       emptyTitle: 'This wall is still empty. Yours could be the first card.',
-      emptyCta: 'Go to the Writing desk',
+      emptyCta: 'Go to the Send page',
       anonymousSender: 'A member',
       openCardAria: (fig, from, to) => `Enlarge Fig. ${fig}, a card from ${from} to ${to}`,
       photoAlt: (from, to, code) => `Postcard sent from ${from} to ${to} (${code})`,
@@ -970,7 +962,7 @@ export const appCopy = {
       arrivedIn: (d) => `Arrived in ${d} days`,
       // Route of the selected card on the map (city names only).
       route: (from, to) => enRoute(from, to),
-      emptyMap: 'No routes here yet. Open your first envelope at the Writing desk and its route will show up here.',
+      emptyMap: 'No routes here yet. Open your first envelope on the Send page and its route will show up here.',
       stampsTitle: 'Stamp book',
       stampsLead: 'You earn a stamp when the recipient postmarks your card, not when you send it. Each series moves at its own pace.',
       stampsUnlocked: (n, total) => `${n} / ${total} stamps collected`,
@@ -1069,7 +1061,7 @@ export const appCopy = {
         tr_25: { title: 'Quarter of the Map' },
         tr_50: { title: 'Fifty Provinces' },
         tr_81: { title: 'All Eighty-One' },
-        seven_colors: { title: 'Seven Colours' },
+        seven_colors: { title: 'Seven Colors' },
         cities_10: { title: 'Ten Cities' },
         cities_25: { title: 'Book of Cities' },
         cities_50: { title: 'Fifty Doors' },
@@ -1142,8 +1134,8 @@ export const appCopy = {
       expiredNote:
         'Cards not postmarked within 60 days end up here, and you can send a new card in their place. If the card arrives and is postmarked within a year, it moves to Arrived.',
       empty: {
-        sent: 'You have not sent a card yet. Open your first envelope at the Writing desk.',
-        traveling: 'No cards on the road. Open a new envelope at the Writing desk.',
+        sent: 'You have not sent a card yet. Open your first envelope on the Send page.',
+        traveling: 'No cards on the road. Open a new envelope on the Send page.',
         arrived: 'None of your cards has arrived yet. A card shows up here once its recipient postmarks the code.',
         received: 'You have not postmarked a card yet. When one reaches your mailbox, enter its code on the Postmark page.',
         expired: 'No expired cards.',
@@ -1195,7 +1187,7 @@ export const appCopy = {
       save: 'Save',
       saving: 'Saving…',
       saved: 'Saved.',
-      savedReady: 'Saved. You can now open an envelope at the Writing desk.',
+      savedReady: 'Saved. You can now open an envelope on the Send page.',
       errors: {
         displayName: 'Enter your display name (at least 2 letters).',
         city: 'Enter your city.',
@@ -1345,8 +1337,8 @@ export const appCopy = {
       loadError: "The summary couldn't be loaded. Refresh the page and try again.",
       emptyTitle: 'None of your cards has arrived this year yet.',
       emptyBody:
-        'Open an envelope at the Writing desk and post your card. Once your recipient postmarks the code, your year starts to fill up here. Postmarking a card that reached you counts too.',
-      emptyCta: 'Go to the Writing desk',
+        'Open an envelope on the Send page and post your card. Once your recipient postmarks the code, your year starts to fill up here. Postmarking a card that reached you counts too.',
+      emptyCta: 'Go to the Send page',
       back: 'Back to my cards',
       captions: { road: 'Road', cards: 'Cards', places: 'Places', longest: 'Longest road', speed: 'Speed', calendar: 'Calendar' },
       km: (km) => `${km} km`,

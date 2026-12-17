@@ -12,6 +12,9 @@ const DIST = path.join(ROOT, 'dist');
 const envFile = path.join(ROOT, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
+// `npm start` üretim modunda açar: adres anahtarı zorunlu olur, demo kullanıcılar ve /dev uçları kapanır, çerez Secure olur.
+if (process.argv.includes('--production')) process.env.NODE_ENV = 'production';
+
 const PORT = Number(process.env.PORT) || 3001;
 const FORMSPREE_ID = (process.env.FORMSPREE_ID || '').trim();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;

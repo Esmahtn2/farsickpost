@@ -15,7 +15,7 @@ const STOPS = [
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function measureStops() {
+function measureStops(STOPS) {
   const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
   const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches;
   const scrollY = window.scrollY;
@@ -64,17 +64,17 @@ function measureStops() {
  * Gökkuşağı çizgisi kaydırma ilerlemesini gösterir; duraklara tıklanarak ya da
  * çubuk boyunca sürüklenerek sahneler arasında akıcı biçimde gezilebilir.
  */
-export default function FlowBar({ label, steps }) {
+export default function FlowBar({ label, steps, stops: stopDefs = STOPS }) {
   const trackRef = useRef(null);
   const metricsRef = useRef({ max: 1, stops: [] });
   const dragRef = useRef(null);
 
   const [stops, setStops] = useState(() =>
-    STOPS.map((stop, index) => ({
+    stopDefs.map((stop, index) => ({
       ...stop,
       at: 0,
       target: 0,
-      ratio: index / (STOPS.length - 1),
+      ratio: index / (stopDefs.length - 1),
     })),
   );
   const [active, setActive] = useState(0);
@@ -105,7 +105,7 @@ export default function FlowBar({ label, steps }) {
     };
 
     const remeasure = () => {
-      const measured = measureStops();
+      const measured = measureStops(stopDefs);
       metricsRef.current = measured;
       setStops(measured.stops);
       syncProgress();

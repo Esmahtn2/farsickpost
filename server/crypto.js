@@ -2,11 +2,17 @@ import crypto from 'node:crypto';
 
 const DEV_FALLBACK_SECRET = 'sent-by-iris-dev-only-secret-change-in-env';
 
+const warnedDev = new Set();
+
 function rawSecret(envKey) {
   const value = (process.env[envKey] || '').trim();
   if (value) return value;
   if (process.env.NODE_ENV === 'production') {
     throw new Error(`${envKey} ortam değişkeni üretimde zorunludur.`);
+  }
+  if (!warnedDev.has(envKey)) {
+    warnedDev.add(envKey);
+    console.warn(`UYARI: ${envKey} tanımlı değil, herkesçe bilinen geliştirme anahtarı kullanılıyor. Canlıda NODE_ENV=production ve ${envKey} ayarla.`);
   }
   return `${DEV_FALLBACK_SECRET}:${envKey}`;
 }

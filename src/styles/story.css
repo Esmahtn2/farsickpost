@@ -1,0 +1,733 @@
+/* ---------- Yeni hikâye: tek sabit sahne ---------- */
+
+.story {
+  --verse-ink: #fff6e2;
+  --verse-shade: 14, 32, 62; /* derin mürekkep mavisi */
+  position: relative;
+  background: #1c3a63;
+}
+
+.story__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: #1c3a63;
+}
+
+/* #join: formun kullanılabilir olduğu konum (yüksekliği JS verir) */
+.story__anchor {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.shot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  will-change: clip-path, opacity;
+}
+
+.shot img,
+.shot canvas,
+.shot video {
+  position: absolute;
+  display: block;
+  max-width: none;
+}
+
+.film__still {
+  /* kareler yüklenene kadar duran tablo */
+  visibility: visible;
+}
+
+.shot canvas {
+  opacity: 0;
+}
+
+.shot canvas.is-ready {
+  opacity: 1;
+}
+
+/* Kolos: yakınlaşma çerçevenin kendisini ölçekler */
+.s-kolos {
+  overflow: visible;
+  inset: auto;
+  background: none;
+  will-change: transform, opacity;
+}
+
+.s-kolos img {
+  inset: 0;
+}
+
+/* Uzun tablo (Gök ve İniş) */
+.plate__bg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(26px) saturate(1.1);
+  opacity: 0.9;
+}
+
+.plate__box {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+  /* masaüstünde yanlara doğru yumuşakça söner */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%);
+}
+
+.plate__img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.s-toprak img {
+  will-change: transform;
+}
+
+/* Yol: üç tablo yan yana */
+.track__row {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.track__item {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+}
+
+/* Damga halkası: Gök tablosunun açıldığı daire */
+.story__ring {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, width, height;
+}
+
+.story__ring-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: #fff6e2;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px rgba(15, 30, 60, 0.45));
+}
+
+.story__ring-svg text {
+  fill: #fff6e2;
+  stroke: none;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+/* Bugün: soğuk ve hızlı */
+.story__tint {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  background: #2a456f;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.story__scan {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(10, 22, 46, 0.22) 0 1px, transparent 1px 4px);
+}
+
+.story__dim {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: #0f2240;
+  pointer-events: none;
+}
+
+/* ---------- Başlık ---------- */
+
+.story__title {
+  position: absolute;
+  z-index: 3;
+  bottom: 9vh;
+  left: 6vw;
+  max-width: min(40rem, 50vw);
+  margin: 0;
+  color: #fff6e2;
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(2.6rem, 5.4vw, 5.8rem);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  text-shadow:
+    0 1px 2px rgba(14, 32, 62, 0.55),
+    0 0 0.6em rgba(14, 32, 62, 0.45);
+  will-change: transform, opacity;
+  animation: story-title-in 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s backwards;
+}
+
+@keyframes story-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+/* ---------- Dizeler ---------- */
+
+.verse-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.story .verse {
+  max-width: min(44rem, 52vw);
+}
+
+/* Parlak köpük ve toz üstünde de okunsun: halo biraz daha koyu */
+.story .verse::before {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--verse-shade), 0.5) 0%,
+    rgba(var(--verse-shade), 0.28) 45%,
+    rgba(var(--verse-shade), 0) 74%
+  );
+}
+
+.verse-wrap--sky .verse {
+  top: 15vh;
+  left: 7vw;
+  transform: none;
+}
+
+.verse-wrap--sky-low .verse {
+  /* Iris ve yolcu ortada: dize sol altta, kumun üstünde */
+  top: auto;
+  bottom: 9vh;
+  left: 6vw;
+  transform: none;
+}
+
+.verse-wrap--sea .verse {
+  top: auto;
+  bottom: 9vh;
+  left: 6vw;
+  transform: none;
+}
+
+.verse-wrap--low .verse {
+  /* Atlı ve yazan kadın altta: dize gökyüzünde, sol üstte */
+  top: 11vh;
+  left: 7vw;
+  transform: none;
+}
+
+.verse-wrap--cold .verse {
+  top: 50%;
+  left: 50%;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.verse-wrap--cold .verse__line {
+  margin-inline: auto;
+}
+
+/* ---------- Kartpostal formu ---------- */
+
+.story__card {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  visibility: hidden;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* ---------- Mobil ---------- */
+
+@media (max-width: 767px) {
+  /* Film tam genişlikte, üst-orta bölgede durur; üstte ve altta koyu boşluk kalır. */
+  .story,
+  .story__stage {
+    background: linear-gradient(#0d1c33, #1c3a63 45%, #0d1c33);
+  }
+
+  .story__title {
+    top: auto;
+    bottom: 11vh;
+    left: 6vw;
+    max-width: 88vw;
+  }
+
+  /* Dizeler filmin altındaki boş alana yazılır; hiçbir kareyi kapatmaz. */
+  .story .verse,
+  .verse-wrap--sky .verse,
+  .verse-wrap--sky-low .verse,
+  .verse-wrap--sea .verse,
+  .verse-wrap--low .verse,
+  .verse-wrap--cold .verse {
+    top: auto;
+    bottom: 7vh;
+    left: 50%;
+    max-width: 90vw;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .story .verse__line {
+    margin-inline: auto;
+  }
+
+  /* Bu halo karanlık zeminde gerekmez; film üstünde taşmasın */
+  .story .verse::before {
+    display: none;
+  }
+
+  .plate__box {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* ---------- Azaltılmış hareket: düz akış ---------- */
+
+.story-flat {
+  --verse-ink: #fff6e2;
+  --verse-shade: 14, 32, 62;
+  background: #1c3a63;
+}
+
+.flat__panel {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+}
+
+.flat__panel img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.flat__panel--tall {
+  max-height: 120vh;
+}
+
+.flat__panel--tall > img:first-child {
+  max-height: 120vh;
+  object-fit: cover;
+  object-position: 50% 30%;
+}
+
+@media (max-width: 767px) {
+  .flat__panel > img:first-child {
+    min-height: 68vh;
+    object-fit: cover;
+  }
+}
+
+.flat__verse {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  bottom: 6vh;
+  margin: 0;
+  color: #fff6e2;
+  font-family: var(--story-font);
+  font-size: clamp(1.3rem, 2.4vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.34;
+  text-shadow:
+    0 1px 2px rgba(14, 32, 62, 0.75),
+    0 0 0.8em rgba(14, 32, 62, 0.55);
+}
+
+.flat__verse span {
+  display: block;
+}
+
+.story__title--flat {
+  position: absolute;
+}
+
+.flat__form {
+  display: flex;
+  justify-content: center;
+  padding: 5rem 1rem;
+}
+
+/* ---------- Süsler: çerçeve çizgileri ve mektubun yolu ---------- */
+
+.orn {
+  --d: 0;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  color: rgba(252, 240, 214, 0.9);
+}
+
+.orn__line,
+.orn__tick {
+  position: absolute;
+  background: currentColor;
+  box-shadow: 0 0 0 1px rgba(22, 32, 52, 0.28), 0 0 6px rgba(22, 32, 52, 0.25);
+}
+
+/* Dört çizgi dört ayrı köşeden başlayıp saat yönünde çizilir */
+.orn__line--t {
+  top: 20px;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  transform-origin: left;
+  transform: scaleX(clamp(0, calc(var(--d) * 4), 1));
+}
+
+.orn__line--r {
+  top: 20px;
+  right: 20px;
+  bottom: 20px;
+  width: 1px;
+  transform-origin: top;
+  transform: scaleY(clamp(0, calc(var(--d) * 4 - 1), 1));
+}
+
+.orn__line--b {
+  bottom: 20px;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  transform-origin: right;
+  transform: scaleX(clamp(0, calc(var(--d) * 4 - 2), 1));
+}
+
+.orn__line--l {
+  top: 20px;
+  left: 20px;
+  bottom: 20px;
+  width: 1px;
+  transform-origin: bottom;
+  transform: scaleY(clamp(0, calc(var(--d) * 4 - 3), 1));
+}
+
+/* Köşelerde çerçevenin dışına taşan küçük artı işaretleri */
+.orn__tick {
+  width: 11px;
+  height: 11px;
+  background: none;
+  box-shadow: none;
+  opacity: clamp(0, calc(var(--d) * 6 - 5), 1);
+  border: 0 solid currentColor;
+}
+
+.orn__tick--tl {
+  top: 14px;
+  left: 14px;
+  border-width: 1px 0 0 1px;
+}
+
+.orn__tick--tr {
+  top: 14px;
+  right: 14px;
+  border-width: 1px 1px 0 0;
+}
+
+.orn__tick--br {
+  bottom: 14px;
+  right: 14px;
+  border-width: 0 1px 1px 0;
+}
+
+.orn__tick--bl {
+  bottom: 14px;
+  left: 14px;
+  border-width: 0 0 1px 1px;
+}
+
+.orn__route {
+  position: absolute;
+  left: 8vw;
+  right: 8vw;
+  bottom: 30px;
+  height: 36px;
+}
+
+.orn__route svg {
+  display: block;
+  width: 100%;
+  height: 36px;
+  overflow: visible;
+}
+
+.orn__trail,
+.orn__walked {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.orn__trail {
+  stroke-width: 2.6;
+  stroke-dasharray: 0.4 7;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 2px rgba(22, 32, 52, 0.55));
+}
+
+.orn__walked {
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 2px rgba(22, 32, 52, 0.55));
+  stroke-dasharray: 0 1;
+}
+
+.orn__mail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 20px;
+  margin: -10px 0 0 -14px;
+  will-change: transform;
+}
+
+.orn__mail svg {
+  display: block;
+  fill: #f8e9cb;
+  stroke: #5b2433;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1.5px rgba(20, 10, 20, 0.45));
+}
+
+@media (max-width: 767px) {
+  .orn__line--t { top: 10px; left: 10px; right: 10px; }
+  .orn__line--r { top: 10px; right: 10px; bottom: 10px; }
+  .orn__line--b { bottom: 10px; left: 10px; right: 10px; }
+  .orn__line--l { top: 10px; left: 10px; bottom: 10px; }
+  .orn__tick--tl { top: 5px; left: 5px; }
+  .orn__tick--tr { top: 5px; right: 5px; }
+  .orn__tick--br { bottom: 5px; right: 5px; }
+  .orn__tick--bl { bottom: 5px; left: 5px; }
+
+  /* Altta akış çubuğu duruyor; yol telefonda gösterilmez */
+  .orn__route {
+    display: none;
+  }
+}
+
+/* ---------- Efektler: dağılan başlık, bölüm yazısı, kurdele geçişi, kamera itişi ---------- */
+
+.story__stage {
+  --push: 0;
+  --tilt: 0deg;
+  --mx: 0;
+  --my: 0;
+}
+
+/* Film katmanları: kaydırma hızıyla yaklaşır, hafif yatar, imleçle derinlik kazanır */
+.shot {
+  /* --z: geçişlerde sahnenin kendi derinliği (JS verir); kamera itişiyle çarpılır */
+  transform: translate3d(calc(var(--mx) * -14px), calc(var(--my) * -8px - var(--push) * 90px), 0)
+    rotate(var(--tilt)) scale(calc((1.045 + var(--push)) * var(--z, 1)));
+}
+
+/* Birleşimde kayan video: yaklaşma ortadan olsun */
+.shot video {
+  transform-origin: 50% 50%;
+}
+
+/* Klip birleşimlerinde sıcak ışık sızıntısı: çift görüntü anını ışıkta eritir */
+.story__leak {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 60% 75% at 78% 30%, rgba(255, 214, 150, 0.95), rgba(255, 190, 120, 0) 70%),
+    radial-gradient(ellipse 55% 60% at 18% 70%, rgba(255, 236, 196, 0.75), rgba(255, 220, 170, 0) 70%),
+    linear-gradient(100deg, rgba(255, 244, 222, 0.35), rgba(255, 210, 150, 0.2));
+}
+
+/* Başlık: kaydırmaya başlayınca harfler dağılır */
+.story__title .w {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.story__title .ch {
+  display: inline-block;
+  --tt: 0;
+  transform: translate(calc(var(--dx) * var(--tt) * 1px), calc(var(--dy) * var(--tt) * 1px))
+    rotate(calc(var(--r) * var(--tt) * 1deg));
+  opacity: calc(1 - var(--tt) * 1.1);
+}
+
+.story__title {
+  --tt: 0;
+}
+
+.story__title .ch {
+  --tt: inherit;
+}
+
+/* Bölüm yazısı: tablonun üstünde dev, ince çizgili */
+.story__chapter {
+  position: absolute;
+  z-index: 3;
+  right: 5vw;
+  top: 14vh;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  text-align: right;
+  white-space: nowrap;
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 0.92;
+  color: transparent;
+  -webkit-text-stroke: 1.6px rgba(255, 246, 226, 0.85);
+  text-shadow: 0 0 36px rgba(14, 32, 62, 0.35);
+  transform: translateX(var(--cx, 0));
+  will-change: transform, opacity;
+}
+
+.story__chapter-n {
+  display: block;
+  font-size: clamp(2rem, 4.6vw, 4.6rem);
+  -webkit-text-stroke-width: 1.2px;
+}
+
+.story__chapter-t {
+  display: block;
+  font-size: clamp(4.6rem, 15vw, 15rem);
+  letter-spacing: -0.015em;
+}
+
+/* Gökkuşağı kurdelesi: yedi renk, ekranı soldan sağa kayarak geçer */
+.story__ribbon {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+  mix-blend-mode: normal;
+}
+
+.story__ribbon path {
+  fill: none;
+  stroke-width: 26px;
+  stroke-linecap: round;
+  filter: drop-shadow(0 4px 10px rgba(20, 30, 60, 0.35));
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 0.38 2;
+  stroke-dashoffset: 0.38;
+  opacity: 0.92;
+}
+
+/* Fırça darbesi: ortadaki renkler kalın, kenardakiler ince ve yarı saydam (kıl izi gibi) */
+.story__ribbon path:nth-child(1),
+.story__ribbon path:nth-child(7) {
+  stroke-width: 14px;
+  opacity: 0.7;
+}
+
+.story__ribbon path:nth-child(2),
+.story__ribbon path:nth-child(6) {
+  stroke-width: 21px;
+  opacity: 0.85;
+}
+
+.story__ribbon path:nth-child(4) {
+  stroke-width: 30px;
+}
+
+@media (max-width: 767px) {
+  .shot {
+    transform: rotate(var(--tilt)) scale(calc((1 + var(--push)) * var(--z, 1)));
+  }
+
+  .story__chapter {
+    right: auto;
+    left: 6vw;
+    top: 11vh;
+    text-align: left;
+  }
+
+  .story__chapter-t {
+    font-size: clamp(4rem, 22vw, 7rem);
+  }
+
+  .story__ribbon path {
+    stroke-width: 20px;
+  }
+}
+
+/*
+ * Altın ışık silmesi: açılış ile Iris arasındaki kesmeyi örter. Düz bir parlama değil;
+ * kurdelenin arkasından soldan sağa boyanır (--wa ön kenar), sonra yine soldan sağa
+ * çekilip Iris'i açar (--wb arka kenar). Kenarlar yumuşak ve eğik.
+ */
+.story__flash {
+  --wa: -30%;
+  --wb: -30%;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, #fffaf0 0%, rgba(255, 238, 200, 0) 70%),
+    linear-gradient(100deg, #ffe9b8 0%, #fff4dc 45%, #ffdca0 100%);
+  -webkit-mask-image: linear-gradient(100deg, transparent calc(var(--wb) - 24%), #000 var(--wb), #000 var(--wa), transparent calc(var(--wa) + 24%));
+  mask-image: linear-gradient(100deg, transparent calc(var(--wb) - 24%), #000 var(--wb), #000 var(--wa), transparent calc(var(--wa) + 24%));
+}
+
+/* Telefon: film büyütüldü; üst ve alt kenarı laciverte yumuşar, şerit gibi durmaz. */
+@media (max-width: 700px) {
+  .story .s-world :is(.film__still, canvas),
+  .story .s-eller :is(.film__still, canvas),
+  .story .s-perde :is(.film__still, canvas),
+  .story .s-davet :is(.film__still, canvas) {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
+  }
+}
+
+/* Telefon: başlık kelime kelime dağıldığından kelimeler arasına nefes payı */
+@media (max-width: 700px) {
+  .story__title .w {
+    margin-right: 0.14em;
+  }
+}

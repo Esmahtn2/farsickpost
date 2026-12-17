@@ -4,6 +4,8 @@ import EarthScene from './components/EarthScene.jsx';
 import HandsScene from './components/HandsScene.jsx';
 import InvitationScene from './components/InvitationScene.jsx';
 import FlowBar from './components/FlowBar.jsx';
+import Story from './components/Story.jsx';
+import { STORY_STOPS } from './content/story.js';
 import JoinButton from './components/JoinButton.jsx';
 import PaintingStage from './components/PaintingStage.jsx';
 import GrainOverlay from './components/GrainOverlay.jsx';
@@ -58,6 +60,9 @@ function initialLang() {
   return 'tr';
 }
 
+// Yalnızca hikâye sayfası yayınlanırken (sunucusuz) giriş bağlantısı gizlenir.
+const STATIC_SITE = import.meta.env.VITE_STATIC_SITE === '1';
+
 function LandingPage({ lang, setLang, onNavigate }) {
   const t = ui[lang];
   const accountLabel = appCopy[lang].nav.account;
@@ -66,6 +71,8 @@ function LandingPage({ lang, setLang, onNavigate }) {
 
   // 'gl': tabloları tek WebGL tuvali çizer. 'img': yedek <img> düzeni.
   const [stageMode, failStage] = useStageMode();
+  // Yeni hikâye varsayılan; eskisi ?story=old ile açılır.
+  const oldStory = new URLSearchParams(window.location.search).get('story') === 'old';
 
   return (
     <>
@@ -84,22 +91,26 @@ function LandingPage({ lang, setLang, onNavigate }) {
             </button>
           ))}
         </div>
-        <a
-          className="desk-link"
-          href="/login"
-          onClick={(e) => {
-            e.preventDefault();
-            onNavigate('/login');
-          }}
-        >
-          {accountLabel}
-        </a>
+        {!STATIC_SITE && (
+          <a
+            className="desk-link"
+            href="/login"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/login');
+            }}
+          >
+            {accountLabel}
+          </a>
+        )}
         <JoinButton label={t.join} />
       </header>
 
-      <FlowBar label={t.flowLabel} steps={t.flowSteps} />
+      <FlowBar label={t.flowLabel} steps={t.flowSteps} stops={oldStory ? undefined : STORY_STOPS} />
 
       <main>
+        {!oldStory && <Story verses={verses[lang]} ui={t} lang={lang} />}
+        {oldStory && (
         <div className={stageMode === 'gl' ? 'scenes is-gl' : 'scenes'}>
           {stageMode === 'gl' && (
             <div className="stage-layer">
@@ -122,6 +133,7 @@ function LandingPage({ lang, setLang, onNavigate }) {
             mode={stageMode}
           />
         </div>
+        )}
       </main>
     </>
   );

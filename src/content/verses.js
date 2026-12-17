@@ -4,9 +4,9 @@
 export const verses = {
   tr: [
     ['Tanrıların bir sözü olduğunda,', 'İris taşırdı onu, göğün ucunda.'],
-    ['Gökten denize indi, denizden yere;', 'yağmur dinince bir iz düşerdi göklere.'],
+    ['Gökten denize indi, denizden yere;', 'yağmur dinince bir renk serilirdi göklere.'],
     ['İnsanın yoktu göklerde habercisi,', 'kâğıda döküldü sözün en incesi.'],
-    ['Dağları aştı zarflar, denizleri geçtiler;', 'uzaktaki eller birbirine değdiler.'],
+    ['Dağları aştı zarflar, denizleri geçti;', 'uzaktaki eller birbirine değdi.'],
     null, // [4] Today sahnesi yok; dizeleri davet sahnesinin başında
     [
       'Şimdi her söz bir anda varıyor.',
@@ -17,8 +17,8 @@ export const verses = {
   ],
   en: [
     ['When the gods had a word for the world below,', 'Iris carried it down the rainbow.'],
-    ['From sky to sea, from sea to shore:', 'just colour in the rain, and nothing more.'],
-    ['We had no wings, no one to send,', 'so we trusted the road from end to end.'],
+    ['From sky to sea, from sea to land:', 'the rain would pass, and a rainbow spanned.'],
+    ['We had no messenger in the sky,', 'so words went down on paper, by and by.'],
     ['A stamp, a postmark, a box on the street,', 'and far-off hands, at last, could meet.'],
     null, // [4] Today sahnesi yok; dizeleri davet sahnesinin başında
     [
@@ -44,9 +44,6 @@ export const ui = {
       postcard: 'Kartpostal',
     },
     heroLine: 'Hiç tanımadığın birinden bir kart.',
-    scrollCue: 'Kaydır',
-    figRoad: 'Fig. IV — Elden ele',
-    figInvitation: 'Fig. VI — Yavaş yol',
   },
   en: {
     join: 'Join',
@@ -61,8 +58,5 @@ export const ui = {
       postcard: 'Postcard',
     },
     heroLine: 'A card from someone you’ve never met.',
-    scrollCue: 'Scroll',
-    figRoad: 'Fig. IV — From hand to hand',
-    figInvitation: 'Fig. VI — The slow road',
   },
 };
