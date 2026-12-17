@@ -1,0 +1,76 @@
+/* ---------- Gün ışığı, mürekkep odaları ----------
+   Damgala, Kartlarım, Profil, Mektup arkadaşı, Yıl özeti ve Şablon sayfaları
+   .ink-room kullanır. Sayfaların kendi düzenine dokunmadan oda renk
+   belirteçleri açık temaya çevrilir: soluk gök kâğıdı zemin, lacivert mürekkep,
+   krem yapraklar, mühür kırmızısı bağlantılar.
+   Seçiciler .iris-app ile başlar: room.css sayfa modülüyle sonradan yüklenir. */
+
+.iris-app .ink-room {
+  --room: var(--day-paper-sky);
+  --room-deep: #e1e7ed;
+  --room-lit: var(--day-horizon);
+  --room-vignette: linear-gradient(transparent, transparent);
+  --room-mark: linear-gradient(transparent, transparent);
+  --liner: none;
+  --room-grain: var(--day-grain);
+  --page-photo: none;
+  --ivory-text: var(--day-ink-soft);
+  --ivory-muted: var(--day-ink-soft);
+  --honey-line: var(--day-line);
+  --brass-pale: var(--day-seal-sky);
+  --sheet: var(--day-paper);
+
+  color: var(--day-ink);
+  /* Gökyüzü zemini .iris-sky katmanından gelir (sky.css); oda yalnız doku taşır */
+  background: var(--day-grain);
+}
+
+.iris-app .ink-room :focus-visible {
+  outline-color: var(--day-ink);
+}
+
+.iris-app .ink-room .room-sheet :focus-visible {
+  outline-color: var(--day-seal);
+}
+
+/* Altın ışık ve eski gölgeler: açık zeminde gerek yok */
+.iris-app .iris-main > .ink-room::after {
+  display: none;
+}
+
+/* Başlıklar dik: Yazı Masası ile aynı dil */
+.iris-app .ink-room__title,
+.iris-app .ink-room__subtitle {
+  font-style: normal;
+}
+
+/* Krem yapraklar: koyu gölge yerine lacivert, hafif gölge */
+.iris-app .ink-room .room-sheet {
+  border: 1px solid var(--day-paper-edge);
+  box-shadow:
+    0 0.1rem 0.2rem rgba(27, 43, 69, 0.14),
+    0 1.6rem 2rem -1.5rem rgba(27, 43, 69, 0.5);
+}
+
+/* Profil / Adres ve ayarlar gezinmesi ve odanın zemininde duran bağlantılar */
+.iris-app .ink-room .room-switch a:hover,
+.iris-app .ink-room .room-switch a[aria-current='page'] {
+  color: var(--day-ink);
+}
+
+.iris-app .ink-room .room-link--light {
+  color: var(--day-seal-sky);
+  text-decoration-color: currentColor;
+}
+
+.iris-app .ink-room .room-link--light:hover {
+  color: var(--day-ink);
+}
+
+/* Gün ışığı sayfalarında (Yazı Masası, Sergi) ortak bileşenler de açık zemine göre renklenir */
+.iris-app .day-room {
+  --ivory-text: var(--day-ink-soft);
+  --ivory-muted: var(--day-ink-soft);
+  --honey-line: var(--day-line);
+  --brass-pale: var(--day-seal-sky);
+}

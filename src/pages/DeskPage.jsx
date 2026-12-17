@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import StampNews from '../components/StampNews.jsx';
+import GreetingNote from '../components/GreetingNote.jsx';
 import { apiRequest } from '../lib/api.js';
-import '../styles/desk.css';
+import '../styles/day.css';
+import '../styles/desk-day.css';
 
 function formatAddress(addr) {
   if (!addr) return '';
@@ -15,6 +17,33 @@ function formatAddress(addr) {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** Zarfın etrafındaki posta damgası: üstte üyenin şehri, altta bugünün tarihi.
+ *  Zarf her açıldığında key değişir ve damga bir kez daha basılır. */
+function Postmark({ city, lang, pressKey }) {
+  const locale = lang === 'tr' ? 'tr-TR' : 'en-GB';
+  const date = new Date().toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const top = (city || 'IRIS').toLocaleUpperCase(locale);
+  return (
+    <svg key={pressKey} className="dk-postmark" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+      <circle cx="200" cy="200" r="190" />
+      <circle cx="200" cy="200" r="181" className="is-thin" />
+      <circle cx="200" cy="200" r="116" className="is-thin" />
+      <path id="dk-pm-top" d="M 62 200 A 138 138 0 0 1 338 200" fill="none" stroke="none" />
+      <path id="dk-pm-bottom" d="M 38 200 A 162 162 0 0 0 362 200" fill="none" stroke="none" />
+      <text>
+        <textPath href="#dk-pm-top" startOffset="50%" textAnchor="middle">
+          {top}
+        </textPath>
+      </text>
+      <text>
+        <textPath href="#dk-pm-bottom" startOffset="50%" textAnchor="middle">
+          {date}
+        </textPath>
+      </text>
+    </svg>
+  );
 }
 
 function EnvelopeDetails({ card, lang, t }) {
@@ -33,22 +62,22 @@ function EnvelopeDetails({ card, lang, t }) {
   };
 
   return (
-    <div className="desk-sheet__body">
-      <div className="desk-sheet__col">
-        <div className="desk-sheet__part">
-          <span className="desk-label">{t.codeLabel}</span>
-          <div className="desk-sheet__row">
-            <span className="desk-code">{card.code}</span>
+    <div className="dk-sheet__body">
+      <div className="dk-sheet__col">
+        <div className="dk-sheet__part">
+          <span className="dk-label">{t.codeLabel}</span>
+          <div className="dk-sheet__row">
+            <span className="dk-code">{card.code}</span>
             <button type="button" className="iris-ghost-btn" onClick={() => copy('code', card.code)}>
               {copiedField === 'code' ? t.copied : t.copyCode}
             </button>
           </div>
         </div>
 
-        <div className="desk-sheet__part">
-          <span className="desk-label">{t.addressLabel}</span>
-          <address className="desk-address">{addrText}</address>
-          <div className="desk-sheet__row">
+        <div className="dk-sheet__part">
+          <span className="dk-label">{t.addressLabel}</span>
+          <address className="dk-address">{addrText}</address>
+          <div className="dk-sheet__row">
             <button type="button" className="iris-ghost-btn" onClick={() => copy('addr', addrText)}>
               {copiedField === 'addr' ? t.copied : t.copyAddress}
             </button>
@@ -56,12 +85,12 @@ function EnvelopeDetails({ card, lang, t }) {
         </div>
       </div>
 
-      <div className="desk-sheet__col">
-        <div className="desk-sheet__part">
-          <span className="desk-label">{t.tastesLabel}</span>
-          <p className="desk-peer">
-            <span className="desk-peer__name">{card.recipient.displayName}</span>
-            <span className="desk-peer__place">
+      <div className="dk-sheet__col">
+        <div className="dk-sheet__part">
+          <span className="dk-label">{t.tastesLabel}</span>
+          <p className="dk-peer">
+            <span className="dk-peer__name">{card.recipient.displayName}</span>
+            <span className="dk-peer__place">
               {card.recipient.city}, {card.recipient.country}
             </span>
           </p>
@@ -70,13 +99,13 @@ function EnvelopeDetails({ card, lang, t }) {
               {t.languagesLabel}: {card.recipient.languages}
             </p>
           )}
-          {card.recipient.bio && <p className="desk-peer__bio">{card.recipient.bio}</p>}
-          {card.recipient.tastes && <p className="desk-peer__tastes">{card.recipient.tastes}</p>}
+          {card.recipient.bio && <p className="dk-peer__bio">{card.recipient.bio}</p>}
+          {card.recipient.tastes && <p className="dk-peer__tastes">{card.recipient.tastes}</p>}
         </div>
 
         {promptText && (
-          <div className="desk-sheet__part">
-            <span className="desk-label">{t.promptLabel}</span>
+          <div className="dk-sheet__part">
+            <span className="dk-label">{t.promptLabel}</span>
             <blockquote className="prompt-quote">“{promptText}”</blockquote>
           </div>
         )}
@@ -90,10 +119,11 @@ export default function DeskPage({ lang, onNavigate }) {
   const [desk, setDesk] = useState(null);
   const [freshCard, setFreshCard] = useState(null);
   const [openId, setOpenId] = useState(null);
-  // Açık kâğıt nerede dursun: zarfın altında (yeni açıldı) ya da fişlerin altında
+  // Açık kâğıt nerede dursun: zarfın altında (yeni açıldı) ya da yoldaki kartların altında
   const [sheetSpot, setSheetSpot] = useState('envelope');
   const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState('');
+  const [pressKey, setPressKey] = useState(0);
 
   const loadDesk = useCallback(async () => {
     const res = await apiRequest('/api/desk');
@@ -114,6 +144,7 @@ export default function DeskPage({ lang, onNavigate }) {
       setFreshCard(res.data.card);
       setOpenId(res.data.card.id);
       setSheetSpot('envelope');
+      setPressKey((n) => n + 1);
       loadDesk();
       return;
     }
@@ -127,16 +158,15 @@ export default function DeskPage({ lang, onNavigate }) {
 
   if (!desk) {
     return (
-      <section className="desk-room" aria-busy="true">
-        <div className="desk-inner">
-          <p className="desk-intro__lead">…</p>
+      <section className="day-room dk-room" aria-busy="true">
+        <div className="day-inner">
+          <p className="dk-lead">…</p>
         </div>
       </section>
     );
   }
 
   const slotFull = desk.slots.used >= desk.slots.limit;
-  const deskTop = desk.assets?.deskTop || null;
   const openCard =
     freshCard && openId === freshCard.id
       ? freshCard
@@ -144,80 +174,18 @@ export default function DeskPage({ lang, onNavigate }) {
   const envelopeLine = drawing ? t.drawing : slotFull ? t.slotFull : t.envelopeHint;
 
   const sheet = openCard && (
-    <article className="desk-sheet" key={openCard.id}>
-      <h2 className="desk-sheet__title">{t.sheetTitle(openCard.recipient.displayName)}</h2>
+    <article className="dk-sheet" key={openCard.id}>
+      <h2 className="dk-sheet__title">{t.sheetTitle(openCard.recipient.displayName)}</h2>
       <EnvelopeDetails card={openCard} lang={lang} t={t} />
+      <GreetingNote city={openCard.recipient.city} country={openCard.recipient.country} lang={lang} />
     </article>
   );
 
   return (
-    <section
-      className={deskTop ? 'desk-room has-photo' : 'desk-room'}
-      style={deskTop ? { '--desk-photo': `url(${deskTop})` } : undefined}
-    >
-      <div className="desk-inner">
-        {/* Masa: ortada zarf, kenarlarında bırakılmış iki kâğıt */}
-        <div className="desk-scene">
-          <header className="desk-intro">
-            <h1 className="desk-intro__title">{t.title}</h1>
-            <p className="desk-intro__lead">{t.lead}</p>
-          </header>
-
-          {!desk.profileReady ? (
-            <div className="desk-note">
-              <h2 className="desk-note__title">{t.profileBannerTitle}</h2>
-              <p>{t.profileBannerBody}</p>
-              <button type="button" className="iris-btn" onClick={() => onNavigate('/ledger?welcome=1')}>
-                {t.goToLedger}
-              </button>
-            </div>
-          ) : (
-            <div className="desk-envelope">
-              <button
-                type="button"
-                className={drawing ? 'desk-envelope__btn is-drawing' : 'desk-envelope__btn'}
-                disabled={drawing || slotFull}
-                aria-label={t.drawBtn}
-                onClick={onDraw}
-              >
-                <img src="/assets/letter.png" width="640" height="386" alt="" />
-              </button>
-
-              <p className="desk-envelope__line" aria-live="polite">
-                {envelopeLine}
-              </p>
-
-              {error && <p className="desk-envelope__error">{error}</p>}
-            </div>
-          )}
-
-          {/* Sayılar: masanın kenarındaki çizgili defter yaprağı */}
-          <dl className="desk-ledger" aria-label={t.ledgerTitle}>
-            <div>
-              <dt>{t.slotsLabel}</dt>
-              <dd>
-                {desk.slots.used} / {desk.slots.limit}
-              </dd>
-            </div>
-            <div>
-              <dt>{t.sentCount}</dt>
-              <dd>{desk.stats.sentStamped}</dd>
-            </div>
-            <div>
-              <dt>{t.receivedCount}</dt>
-              <dd>{desk.stats.receivedStamped}</dd>
-            </div>
-            <div>
-              <dt>{t.incomingCount}</dt>
-              <dd>{desk.stats.incomingTraveling}</dd>
-            </div>
-          </dl>
-
-          <StampNews lang={lang} onOpen={() => onNavigate('/album')} />
-        </div>
-
+    <section className="day-room dk-room">
+      <div className="day-inner">
         {desk.travelMode && (
-          <p className="desk-tag">
+          <p className="dk-tag">
             <span>{t.travelBanner(desk.travelMode.city, desk.travelMode.country)}</span>
             <button type="button" onClick={() => onNavigate('/ledger')}>
               {t.travelEdit}
@@ -225,16 +193,92 @@ export default function DeskPage({ lang, onNavigate }) {
           </p>
         )}
 
+        <div className="dk-hero">
+          <div className="dk-hero__head">
+            <h1 className="dk-title">{t.title}</h1>
+            <p className="dk-lead">{t.lead}</p>
+          </div>
+
+          <div className="dk-stage">
+            {!desk.profileReady ? (
+              <div className="dk-note">
+                <h2 className="dk-note__title">{t.profileBannerTitle}</h2>
+                <p>{t.profileBannerBody}</p>
+                <button type="button" className="iris-btn" onClick={() => onNavigate('/ledger?welcome=1')}>
+                  {t.goToLedger}
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="dk-ring">
+                  <Postmark city={desk.travelMode?.city || desk.home?.city} lang={lang} pressKey={pressKey} />
+                  <button
+                    type="button"
+                    className={drawing ? 'dk-envelope is-drawing' : 'dk-envelope'}
+                    disabled={drawing || slotFull}
+                    aria-label={t.drawBtn}
+                    onClick={onDraw}
+                  >
+                    <img src="/assets/letter.png" width="640" height="451" alt="" />
+                  </button>
+                </div>
+
+                <p className="dk-envelope__line" aria-live="polite">
+                  {envelopeLine}
+                </p>
+
+                {error && <p className="dk-envelope__error">{error}</p>}
+
+                <a
+                  href="/print"
+                  className="dk-print"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/print');
+                  }}
+                >
+                  {appCopy[lang].print.deskLink}
+                </a>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="dk-foot">
+          <dl className="dk-receipt" aria-label={t.ledgerTitle}>
+            <div>
+              <dd>
+                {desk.slots.used} / {desk.slots.limit}
+              </dd>
+              <dt>{t.slotsLabel}</dt>
+            </div>
+            <div>
+              <dd>{desk.stats.sentStamped}</dd>
+              <dt>{t.sentCount}</dt>
+            </div>
+            <div>
+              <dd>{desk.stats.receivedStamped}</dd>
+              <dt>{t.receivedCount}</dt>
+            </div>
+            <div>
+              <dd>{desk.stats.incomingTraveling}</dd>
+              <dt>{t.incomingCount}</dt>
+            </div>
+          </dl>
+
+          <StampNews lang={lang} onOpen={() => onNavigate('/album')} />
+        </div>
+
         {/* Yeni açılan zarfın içinden çıkan kâğıt */}
         {sheetSpot === 'envelope' && sheet}
 
-        <div className="desk-road">
-          <h2 className="desk-road__title">{t.travelingTitle}</h2>
+        <div className="dk-road">
+          <h2 className="dk-road__title">{t.travelingTitle}</h2>
 
           {desk.traveling.length === 0 ? (
-            <p className="desk-road__empty">{t.travelingEmpty}</p>
+            <p className="dk-road__empty">{t.travelingEmpty}</p>
           ) : (
-            <ul className="desk-slips">
+            <ul className="dk-slips">
               {desk.traveling.map((card) => {
                 const expanded = openId === card.id;
                 const progress = Math.min(1, card.daysElapsed / card.expiryDays);
@@ -242,20 +286,24 @@ export default function DeskPage({ lang, onNavigate }) {
                   <li key={card.id}>
                     <button
                       type="button"
-                      className={expanded ? 'desk-slip is-open' : 'desk-slip'}
+                      className={expanded ? 'dk-slip is-open' : 'dk-slip'}
                       aria-expanded={expanded}
                       onClick={() => {
                         setOpenId(expanded ? null : card.id);
                         setSheetSpot('road');
                       }}
                     >
-                      <span className="desk-slip__code">{card.code}</span>
-                      <span className="desk-slip__peer">{card.recipient.displayName}</span>
-                      <span className="desk-slip__city">
-                        {card.recipient.city}, {card.recipient.country}
+                      <span className="dk-slip__code">{card.code}</span>
+                      <span className="dk-slip__who">
+                        <span className="dk-slip__peer">{card.recipient.displayName}</span>
+                        <span className="dk-slip__city">
+                          {card.recipient.city}, {card.recipient.country}
+                        </span>
                       </span>
-                      <span className="desk-slip__road" style={{ '--progress': progress }} aria-hidden="true" />
-                      <span className="desk-slip__day">{t.slipDay(card.daysElapsed)}</span>
+                      <span className="dk-track" style={{ '--progress': progress }} aria-hidden="true">
+                        <span />
+                      </span>
+                      <span className="dk-slip__day">{t.slipDay(card.daysElapsed)}</span>
                     </button>
                   </li>
                 );
@@ -263,7 +311,7 @@ export default function DeskPage({ lang, onNavigate }) {
             </ul>
           )}
 
-          {/* Yoldaki bir fiş açıldığında kâğıt fişlerin hemen altına çıkar */}
+          {/* Yoldaki bir kart açıldığında kâğıt listenin hemen altına çıkar */}
           {sheetSpot === 'road' && sheet}
         </div>
       </div>

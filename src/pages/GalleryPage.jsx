@@ -1,14 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import GrainOverlay from '../components/GrainOverlay.jsx';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import FeaturedCard from '../components/FeaturedCard.jsx';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
+import { noteClass } from '../lib/noteStyle.js';
 import '../styles/gallery.css';
+import '../styles/day.css';
+import '../styles/gallery-day.css';
 
-/** Kart kimliğinden [-2, +2] derece arası sabit, doğal bir asma açısı üretir. */
+/** Kart kimliğinden [-1.2, +1.2] derece arası sabit, doğal bir duruş açısı üretir. */
 function cardTilt(id) {
   const hash = Math.sin(id * 12.9898 + 78.233) * 43758.5453;
   const frac = hash - Math.floor(hash);
-  return Number((frac * 4 - 2).toFixed(2));
+  return Number((frac * 2.4 - 1.2).toFixed(2));
 }
 
 function formatYear(iso) {
@@ -28,7 +31,7 @@ function PostcardBack({ card, backImageUrl, t }) {
       className="wall-card-back"
       style={backImageUrl ? { backgroundImage: `url(${backImageUrl})` } : undefined}
     >
-      <div className="wall-card-back__note">
+      <div className={noteClass('wall-card-back__note', card.thankYouNote)}>
         <p>{card.thankYouNote ? `“${card.thankYouNote}”` : t.backNoteFallback}</p>
       </div>
 
@@ -202,14 +205,14 @@ function CardLightbox({ card, backImageUrl, lang, user, t, onNavigate, onClose, 
 
         <div className="wall-dialog__details">
           <h2 id={titleId} className="wall-dialog__route">
-            {card.fromCity ? `${card.fromCity} – ${card.toCity}` : card.toCity}
+            {card.fromCity ? t.route(card.fromCity, card.toCity) : card.toCity}
           </h2>
           <p className="wall-dialog__journey">
             {t.daysMeta(card.travelDays)}, {card.distanceKm.toLocaleString(locale)} km
           </p>
 
           {card.thankYouNote && (
-            <blockquote className="wall-dialog__note">“{card.thankYouNote}”</blockquote>
+            <blockquote className={noteClass('wall-dialog__note', card.thankYouNote)}>“{card.thankYouNote}”</blockquote>
           )}
 
           <dl className="wall-dialog__people">
@@ -308,7 +311,12 @@ export default function GalleryPage({ lang, user, onNavigate }) {
 
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null); // { card }
+  const [filter, setFilter] = useState('all');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [progress, setProgress] = useState({ ratio: 0, index: 1 });
   const triggerRef = useRef(null);
+  const trackRef = useRef(null);
+  const dragRef = useRef({ active: false, startX: 0, startLeft: 0, moved: false });
 
   useEffect(() => {
     let active = true;
@@ -333,7 +341,12 @@ export default function GalleryPage({ lang, user, onNavigate }) {
   const hidePhoto = (cardId) => {
     setData((curr) =>
       curr
-        ? { ...curr, cards: curr.cards.map((c) => (c.id === cardId ? { ...c, photoUrl: null } : c)) }
+        ? {
+            ...curr,
+            cards: curr.cards.map((c) => (c.id === cardId ? { ...c, photoUrl: null } : c)),
+            // Bugünün kartının fotoğrafı gizlenirse kart öne çıkmaz.
+            featured: curr.featured?.id === cardId ? null : curr.featured,
+          }
         : curr,
     );
     setSelected((curr) =>
@@ -343,85 +356,232 @@ export default function GalleryPage({ lang, user, onNavigate }) {
     );
   };
 
+  const loadMore = async () => {
+    if (!data || loadingMore) return;
+    setLoadingMore(true);
+    const res = await apiRequest(`/api/gallery?offset=${data.cards.length}`);
+    setLoadingMore(false);
+    if (res.ok) {
+      setData((curr) => {
+        if (!curr) return curr;
+        const seen = new Set(curr.cards.map((c) => c.id));
+        const fresh = res.data.cards.filter((c) => !seen.has(c.id));
+        return { ...curr, cards: [...curr.cards, ...fresh], total: res.data.total };
+      });
+    }
+  };
+
+  // Fig. numaraları tüm listeye göre verilir; süzgeç numarayı değiştirmez.
+  const pieces = useMemo(() => {
+    if (!data) return [];
+    const total = Math.max(data.total || 0, data.cards.length);
+    return data.cards.map((card, index) => ({ card, fig: String(total - index).padStart(2, '0') }));
+  }, [data]);
+
+  const countries = useMemo(() => {
+    const set = new Set();
+    for (const { card } of pieces) if (card.toCountry) set.add(card.toCountry);
+    return [...set].sort((a, b) => a.localeCompare(b, locale));
+  }, [pieces, locale]);
+
+  const visible = filter === 'all' ? pieces : pieces.filter(({ card }) => card.toCountry === filter);
+  const hasMore = data ? data.cards.length < (data.total || 0) : false;
+
+  const updateProgress = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const ratio = max > 0 ? Math.min(1, Math.max(0, el.scrollLeft / max)) : 0;
+    const count = el.querySelectorAll('.gl-piece').length;
+    setProgress({ ratio, index: count ? Math.min(count, Math.round(ratio * (count - 1)) + 1) : 0 });
+  }, []);
+
+  useEffect(() => {
+    updateProgress();
+  }, [updateProgress, visible.length, filter]);
+
+  // Süzgeç değişince şerit başa döner.
+  useEffect(() => {
+    if (trackRef.current) trackRef.current.scrollLeft = 0;
+  }, [filter]);
+
+  const scrollTrack = (dir) => {
+    const el = trackRef.current;
+    if (!el) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: reduce ? 'auto' : 'smooth' });
+  };
+
+  const onTrackKeyDown = (event) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      scrollTrack(1);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      scrollTrack(-1);
+    }
+  };
+
+  // Fareyle sürükleme: dokunmatik ekran kendi kaydırmasını kullanır.
+  const onTrackPointerDown = (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    const el = trackRef.current;
+    if (!el) return;
+    dragRef.current = { active: true, startX: event.clientX, startLeft: el.scrollLeft, moved: false };
+    el.classList.add('is-dragging');
+
+    const onMove = (e) => {
+      const drag = dragRef.current;
+      if (!drag.active) return;
+      const dx = e.clientX - drag.startX;
+      if (Math.abs(dx) > 5) drag.moved = true;
+      el.scrollLeft = drag.startLeft - dx;
+    };
+    const onUp = () => {
+      dragRef.current.active = false;
+      el.classList.remove('is-dragging');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      // Sürükleme sonrası gelen tıklama bir kartı açmasın
+      setTimeout(() => {
+        dragRef.current.moved = false;
+      }, 0);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const onTrackClickCapture = (event) => {
+    if (dragRef.current.moved) {
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  };
+
   if (!data) {
     return (
-      <section className="gallery-room">
-        <p className="iris-lead">…</p>
+      <section className="day-room gl-room" aria-busy="true">
+        <div className="day-inner">
+          <p className="gl-lead">…</p>
+        </div>
       </section>
     );
   }
 
-  const wallImageUrl = data.assets?.wall || null;
   const backImageUrl = data.assets?.postcardBack || null;
   const isEmpty = data.cards.length === 0;
 
   return (
-    <section
-      className={wallImageUrl ? 'gallery-room has-wall-photo' : 'gallery-room'}
-      style={wallImageUrl ? { '--wall-photo': `url(${wallImageUrl})` } : undefined}
-    >
-      <GrainOverlay />
-      <div className="gallery-rail" aria-hidden="true" />
-
-      <div className="gallery-inner">
-        <header className="gallery-head">
-          <h1 className="gallery-head__title">{t.title}</h1>
-          <p className="gallery-head__lead">{t.lead}</p>
+    <section className="day-room gl-room">
+      <div className="day-inner">
+        <header className="gl-head">
+          <h1 className="gl-title">{t.title}</h1>
+          <p className="gl-lead">{t.lead}</p>
         </header>
 
-        {isEmpty ? (
-          <div className="gallery-wall gallery-wall--empty">
-            <div className="wall-empty">
-              <div className="wall-empty__hang" aria-hidden="true">
-                <div className="wall-empty__frame" />
-              </div>
-              <p className="wall-empty__text">{t.emptyTitle}</p>
-              <button
-                type="button"
-                className="wall-empty__cta"
-                onClick={() => onNavigate(user ? '/desk' : '/login')}
-              >
-                {t.emptyCta}
+        {data.featured?.photoUrl && (
+          <FeaturedCard card={data.featured} lang={lang} onOpen={(el) => openCard(data.featured, el)} />
+        )}
+      </div>
+
+      {isEmpty ? (
+        <div className="day-inner">
+          <div className="gl-empty">
+            <p className="gl-empty__text">{t.emptyTitle}</p>
+            <button type="button" className="iris-btn" onClick={() => onNavigate(user ? '/desk' : '/login')}>
+              {t.emptyCta}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="day-inner gl-bar">
+            <div className="gl-filter" role="group" aria-label={t.filterLabel}>
+              {['all', ...countries].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={filter === value ? 'gl-filter__btn is-active' : 'gl-filter__btn'}
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  {value === 'all' ? t.filterAll : value}
+                </button>
+              ))}
+            </div>
+            <div className="gl-nav">
+              <span className="gl-nav__count" aria-live="off">
+                {t.position(progress.index, visible.length)}
+              </span>
+              <button type="button" className="gl-nav__btn" onClick={() => scrollTrack(-1)}>
+                {t.prev}
+              </button>
+              <button type="button" className="gl-nav__btn" onClick={() => scrollTrack(1)}>
+                {t.next}
               </button>
             </div>
           </div>
-        ) : (
-          <ul className="gallery-wall" aria-label={t.title}>
-            {data.cards.map((card, index) => {
-              const figNumber = String(data.cards.length - index).padStart(2, '0');
-              const tilt = cardTilt(card.id);
-              return (
-                <li className="gallery-piece" key={card.id} style={{ '--tilt': `${tilt}deg` }}>
-                  <button
-                    type="button"
-                    className="wall-card-btn"
-                    aria-label={
-                      card.fromCity
-                        ? t.openCardAria(figNumber, card.fromCity, card.toCity)
-                        : t.openCardAriaNoOrigin(figNumber, card.toCity)
-                    }
-                    onClick={(e) => openCard(card, e.currentTarget)}
-                  >
-                    <span className="wall-card-surface">
-                      <PostcardFace card={card} backImageUrl={backImageUrl} t={t} />
-                    </span>
-                  </button>
-                  <p className="wall-caption">
-                    <span className="wall-caption__route">
-                      {card.fromCity
-                        ? t.placardRoute(figNumber, card.fromCity, card.toCity)
-                        : t.placardRouteNoOrigin(figNumber, card.toCity)}
-                    </span>
-                    <span className="wall-caption__meta">
-                      {t.placardMeta(card.travelDays, card.distanceKm.toLocaleString(locale))}
-                    </span>
-                  </p>
-                </li>
-              );
-            })}
+
+          {/* Yatay şerit: fareyle sürüklenir, dokunmatikte kaydırılır, ok tuşlarıyla gezilir */}
+          <ul
+            ref={trackRef}
+            className="gl-track"
+            role="region"
+            tabIndex={0}
+            aria-label={t.trackLabel}
+            onScroll={updateProgress}
+            onKeyDown={onTrackKeyDown}
+            onPointerDown={onTrackPointerDown}
+            onClickCapture={onTrackClickCapture}
+          >
+            {visible.map(({ card, fig }) => (
+              <li className="gl-piece" key={card.id} style={{ '--tilt': `${cardTilt(card.id)}deg` }}>
+                <button
+                  type="button"
+                  className="wall-card-btn"
+                  aria-label={
+                    card.fromCity
+                      ? t.openCardAria(fig, card.fromCity, card.toCity)
+                      : t.openCardAriaNoOrigin(fig, card.toCity)
+                  }
+                  onClick={(e) => openCard(card, e.currentTarget)}
+                >
+                  <span className="wall-card-surface">
+                    <PostcardFace card={card} backImageUrl={backImageUrl} t={t} />
+                  </span>
+                </button>
+                <p className="wall-caption">
+                  <span className="wall-caption__route">
+                    {card.fromCity
+                      ? t.placardRoute(fig, card.fromCity, card.toCity)
+                      : t.placardRouteNoOrigin(fig, card.toCity)}
+                  </span>
+                  <span className="wall-caption__meta">
+                    {t.placardMeta(card.travelDays, card.distanceKm.toLocaleString(locale))}
+                  </span>
+                </p>
+              </li>
+            ))}
+            {hasMore && (
+              <li className="gl-more">
+                <button type="button" className="iris-ghost-btn" disabled={loadingMore} onClick={loadMore}>
+                  {loadingMore ? t.loadingMore : t.loadMore}
+                </button>
+              </li>
+            )}
           </ul>
-        )}
-      </div>
+
+          {/* Seyir çizgisi: şeritte nerede olduğun */}
+          <div className="day-inner">
+            <div className="gl-line" aria-hidden="true">
+              <span style={{ '--ratio': progress.ratio }} />
+            </div>
+          </div>
+        </>
+      )}
 
       {selected && (
         <CardLightbox

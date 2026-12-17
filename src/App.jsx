@@ -16,6 +16,8 @@ import GalleryPage from './pages/GalleryPage.jsx';
 import LedgerPage from './pages/LedgerPage.jsx';
 import PenpalsPage from './pages/PenpalsPage.jsx';
 import SalonPage from './pages/SalonPage.jsx';
+import SummaryPage from './pages/SummaryPage.jsx';
+import PrintPage from './pages/PrintPage.jsx';
 import { useLenis } from './hooks/useLenis.js';
 import { ui, verses } from './content/verses.js';
 import { appCopy } from './content/appCopy.js';
@@ -37,6 +39,8 @@ const APP_ROUTES = new Set([
   '/profile',
   '/settings',
   '/ledger',
+  '/summary',
+  '/print',
 ]);
 
 function salonHandleOf(pathname) {
@@ -192,15 +196,20 @@ export default function App() {
     content = <SalonPage handle={salonHandle} lang={lang} onNavigate={navigate} />;
   } else if (path === '/gallery') {
     content = <GalleryPage lang={lang} user={auth.user} onNavigate={navigate} />;
+  } else if (path === '/print') {
+    // Kart arkası şablonu herkese açık; giriş gerekmez.
+    content = <PrintPage lang={lang} />;
   } else if (!auth.loaded) {
     content = <p className="iris-lead">…</p>;
   } else if (!auth.user) {
     content = <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} />;
   } else if (path === '/stamp') {
-    content = <StampPage lang={lang} devMode={auth.devMode} />;
+    content = <StampPage lang={lang} devMode={auth.devMode} onNavigate={navigate} />;
   } else if (path === '/cards' || path === '/atlas' || path === '/album') {
     const cardsTab = path === '/atlas' ? 'map' : path === '/album' ? 'stamps' : 'sent';
-    content = <CardsPage key={path} lang={lang} initialTab={cardsTab} />;
+    content = <CardsPage key={path} lang={lang} initialTab={cardsTab} onNavigate={navigate} />;
+  } else if (path === '/summary') {
+    content = <SummaryPage lang={lang} onNavigate={navigate} />;
   } else if (path === '/penpals') {
     content = (
       <PenpalsPage

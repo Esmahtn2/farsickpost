@@ -1,0 +1,66 @@
+/* ---------- Gökyüzü katmanı ----------
+   Sayfaların arkasında duran tek sabit zemin: gradyan ve parçacık tuvali.
+   Gökyüzü rengi tema (gündüz/gece) ve mevsimle değişir. Katman yalnız gün
+   ışığı odaları olan sayfalarda görünür; odaların kendi zemini saydamdır. */
+
+.iris-app {
+  --sky-base: #e8edf1;
+  --sky-horizon: #efdfe1;
+}
+
+.iris-app[data-season='winter'] {
+  --sky-horizon: #e0e9f4;
+}
+.iris-app[data-season='spring'] {
+  --sky-horizon: #efe0e8;
+}
+.iris-app[data-season='summer'] {
+  --sky-horizon: #f4e4d2;
+}
+.iris-app[data-season='autumn'] {
+  --sky-horizon: #f0e1cb;
+}
+
+.iris-app[data-theme='night'] {
+  --sky-base: #0d1422;
+}
+.iris-app[data-theme='night'][data-season='winter'] {
+  --sky-horizon: #1a2b4c;
+}
+.iris-app[data-theme='night'][data-season='spring'] {
+  --sky-horizon: #2a2548;
+}
+.iris-app[data-theme='night'][data-season='summer'] {
+  --sky-horizon: #2b2a4a;
+}
+.iris-app[data-theme='night'][data-season='autumn'] {
+  --sky-horizon: #2f2a3f;
+}
+
+.iris-sky {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  display: none;
+  background:
+    linear-gradient(180deg, var(--sky-horizon) 0, var(--sky-base) 70vh),
+    var(--sky-base);
+  pointer-events: none;
+}
+
+.iris-app:has(.day-room, .ink-room) .iris-sky {
+  display: block;
+}
+
+.iris-sky__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.iris-main {
+  position: relative;
+  z-index: 1;
+}

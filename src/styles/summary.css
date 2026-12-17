@@ -1,0 +1,284 @@
+/* ---------- Yıllık posta özeti (/summary) ve Kartlarım'daki bağlantı ----------
+   Koyu odada alt alta duran fildişi yapraklar. Yapraklar aynı kalıptan çıkmaz:
+   boyları, hizaları, eğimleri ve kâğıt izleri farklıdır. Renk ve yazı
+   değişkenleri app.css'teki .iris-app kapsamından gelir. */
+
+/* Kartlarım üst bilgisinin altında: düz yazı bağlantı ve kısa not */
+.summary-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
+  margin: -1.2rem 0 2rem;
+}
+
+.summary-banner__link {
+  color: var(--ivory-text, rgba(244, 239, 230, 0.92));
+  font: italic var(--fw-display, 500) var(--fs-heading, 1.5rem) / 1.2 var(--font-display, Georgia, serif);
+  text-decoration: underline;
+  text-decoration-color: var(--honey-line, rgba(217, 192, 138, 0.5));
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.summary-banner__link:hover {
+  color: var(--brass-pale, #d9c08a);
+  text-decoration-color: currentColor;
+}
+
+.summary-banner__note {
+  color: var(--ivory-muted, rgba(244, 239, 230, 0.8));
+  font-size: var(--fs-small, 0.98rem);
+}
+
+/* ---------- Sayfa ---------- */
+.summary-inner {
+  width: min(100% - 2.5rem, 60rem);
+}
+
+.summary-head {
+  margin-bottom: 2.6rem;
+}
+
+.summary-back {
+  display: inline-block;
+  margin-top: 1rem;
+  color: var(--ivory-text, rgba(244, 239, 230, 0.92));
+  font-size: var(--fs-ui, 1.1rem);
+  font-weight: var(--fw-ui, 600);
+  text-decoration: underline;
+  text-decoration-color: var(--honey-line, rgba(217, 192, 138, 0.5));
+  text-underline-offset: 0.22em;
+}
+
+.summary-back:hover {
+  color: var(--brass-pale, #d9c08a);
+}
+
+.summary-slides {
+  display: flex;
+  flex-direction: column;
+  gap: 2.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-slide {
+  position: relative;
+  padding: 1.8rem 2.1rem 2rem;
+  color: var(--ink, #1c2633);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem),
+    var(--room-grain, none),
+    #f3ead6;
+  box-shadow:
+    0 0.1rem 0.3rem rgba(0, 0, 0, 0.4),
+    0 2rem 2.6rem -1.5rem rgba(0, 0, 0, 0.75);
+  transform: rotate(var(--slide-tilt, 0deg));
+}
+
+.summary-slide p {
+  margin: 0;
+}
+
+.summary-slide__caption {
+  color: var(--ink-label, #5b3a4a);
+  font: italic var(--fw-body, 500) var(--fs-label, 1rem) / 1.3 var(--font-body, Georgia, serif);
+}
+
+.summary-slide__big {
+  margin-top: 0.2rem !important;
+  font: italic var(--fw-hero, 430) clamp(3rem, 8vw, 5.6rem) / 1 var(--font-display, Georgia, serif);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.summary-slide__line {
+  max-width: var(--measure, 36rem);
+  margin-top: 0.9rem !important;
+  font-size: var(--fs-lead, 1.24rem);
+  line-height: var(--lh-body, 1.6);
+  text-wrap: pretty;
+}
+
+.summary-slide__folio {
+  position: absolute;
+  right: 1.1rem;
+  bottom: 0.7rem;
+  color: var(--ink-muted, #6a4f5c);
+  font: italic 500 0.95rem / 1 var(--font-display, Georgia, serif);
+}
+
+/* 1. Yol: geniş yaprak, mühür kırmızısı dev sayı */
+.summary-slide--road {
+  --slide-tilt: -0.6deg;
+  padding-block: 2.4rem 2.6rem;
+}
+
+.summary-slide--road .summary-slide__big {
+  color: var(--seal, #9e2b25);
+  font-size: clamp(3.4rem, 11vw, 7.4rem);
+}
+
+/* 2. Kartlar: daha dar, sağa yaslı, uçak postası şeridiyle */
+.summary-slide--cards {
+  --slide-tilt: 0.9deg;
+  width: min(100%, 34rem);
+  margin-left: auto;
+  border-top: 0.55rem solid transparent;
+  border-image: var(--airmail) 1;
+}
+
+/* 3. Yerler: ortalı, köşesinde soluk posta damgası izi */
+.summary-slide--places {
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  text-align: center;
+  background:
+    var(--postmark-ink, none) right -1rem top 0.6rem / 13rem auto no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem),
+    var(--room-grain, none),
+    #f3ead6;
+}
+
+.summary-slide--places .summary-slide__line {
+  margin-inline: auto;
+}
+
+/* 4. En uzun yol: iki sütun, sayı solda, cümle sağda */
+.summary-slide--longest {
+  --slide-tilt: -0.4deg;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'caption caption'
+    'big line';
+  align-items: end;
+  column-gap: 2rem;
+}
+
+.summary-slide--longest .summary-slide__caption {
+  grid-area: caption;
+}
+
+.summary-slide--longest .summary-slide__big {
+  grid-area: big;
+}
+
+.summary-slide--longest .summary-slide__line {
+  grid-area: line;
+  padding-bottom: 0.5rem;
+}
+
+/* 5. Hız: küçük bir fiş gibi, solda biraz içeride */
+.summary-slide--speed {
+  --slide-tilt: -1.3deg;
+  width: min(100%, 28rem);
+  margin-left: 6%;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem),
+    var(--room-grain, none),
+    #efe3c8;
+}
+
+.summary-slide--speed .summary-slide__big {
+  font-size: clamp(2.6rem, 7vw, 4.4rem);
+}
+
+/* 6. Takvim: çizgili defter yaprağı, sağa yaslı */
+.summary-slide--calendar {
+  --slide-tilt: 0.5deg;
+  width: min(100%, 40rem);
+  margin-left: auto;
+  margin-right: 3%;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 2.05rem, rgba(28, 38, 51, 0.1) 2.05rem calc(2.05rem + 1px)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem),
+    var(--room-grain, none),
+    #f3ead6;
+}
+
+/* Boş durum */
+.summary-slide--empty {
+  width: min(100%, 40rem);
+  --slide-tilt: -0.5deg;
+}
+
+.summary-empty__title {
+  margin: 0 0 0.6rem;
+  font: italic var(--fw-display, 500) var(--fs-title, 2rem) / var(--lh-display, 1.1) var(--font-display, Georgia, serif);
+}
+
+.summary-empty__body {
+  max-width: var(--measure, 36rem);
+  margin: 0 0 1.4rem !important;
+  font-size: var(--fs-body, 1.12rem);
+  line-height: var(--lh-body, 1.6);
+}
+
+/* Paylaşım */
+.summary-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.6rem;
+  margin-top: 3rem;
+  color: var(--ivory-text, rgba(244, 239, 230, 0.92));
+}
+
+.summary-share p {
+  max-width: 30rem;
+  margin: 0;
+  font-size: var(--fs-body-dark, 1.18rem);
+}
+
+@media (max-width: 40rem) {
+  .summary-banner {
+    margin-top: -0.4rem;
+  }
+
+  .summary-slides {
+    gap: 1.6rem;
+  }
+
+  .summary-slide {
+    padding: 1.4rem 1.3rem 1.6rem;
+  }
+
+  .summary-slide--cards,
+  .summary-slide--places,
+  .summary-slide--speed,
+  .summary-slide--calendar {
+    width: 100%;
+    margin-inline: 0;
+  }
+
+  .summary-slide--longest {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'caption' 'big' 'line';
+  }
+
+  .summary-slide--places {
+    background-size: 9rem auto, auto, auto, auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .summary-slide {
+    animation: summary-in 0.6s ease both;
+  }
+
+  .summary-slide:nth-child(2) { animation-delay: 0.08s; }
+  .summary-slide:nth-child(3) { animation-delay: 0.16s; }
+  .summary-slide:nth-child(4) { animation-delay: 0.24s; }
+  .summary-slide:nth-child(5) { animation-delay: 0.32s; }
+  .summary-slide:nth-child(6) { animation-delay: 0.4s; }
+}
+
+@keyframes summary-in {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}

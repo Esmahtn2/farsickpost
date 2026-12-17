@@ -1,0 +1,125 @@
+/* ---------- Gün ışığı: giriş sonrası sayfaların açık teması ----------
+   Soluk gök kâğıdı; yalnız en üstte ufuk gibi hafif bir gül tonu var.
+   Üstünde krem kâğıt, lacivert mürekkep ve mühür kırmızısı durur. Sayfa kökü .day-room'dur;
+   odanın üst çubuğu da bu kökü görünce açık tona geçer (geniş ekranda).
+   Süs yok: her çizgi ve damga postanın gerçek bir parçasıdır. */
+
+:is(.day-room, .ink-room) {
+  --day-paper-sky: #e8edf1; /* gök kâğıdı */
+  --day-horizon: #efdfe1; /* en üstte ufuk: soluk gül */
+  --day-ink: #1b2b45; /* lacivert mürekkep */
+  --day-ink-soft: #44536b;
+  --day-line: rgba(27, 43, 69, 0.18);
+  --day-paper: #fbf6ea; /* krem zarf kâğıdı */
+  --day-paper-edge: rgba(27, 43, 69, 0.14);
+  --day-seal: #9e2b25;
+  --day-seal-sky: var(--day-seal); /* zeminde duran kırmızı yazı ve çizgiler */
+  --day-paper-ink: #1b2b45; /* krem yüzeylerin içindeki yazı */
+  --day-paper-ink-soft: #44536b;
+  --day-hover: rgba(251, 246, 234, 0.7);
+  --day-dash: rgba(27, 43, 69, 0.3);
+  --day-error: #8c1f1a;
+  --day-gold: #b58b3c;
+  --day-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .22 0 0 0 0 .3 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.day-room {
+  position: relative;
+  isolation: isolate;
+  width: 100vw;
+  min-height: 100vh;
+  margin: calc(-1 * (var(--bar-h) + var(--main-pad))) 0 -5rem calc(50% - 50vw);
+  padding: calc(var(--bar-h) + var(--main-pad)) 0 6rem;
+  color: var(--day-ink);
+  /* Gökyüzü zemini .iris-sky katmanından gelir (sky.css); oda yalnız doku taşır */
+  background: var(--day-grain);
+}
+
+.day-inner {
+  width: min(100% - 3rem, 76rem);
+  margin-inline: auto;
+}
+
+.day-room :focus-visible {
+  outline: 2px solid var(--day-ink);
+  outline-offset: 4px;
+}
+
+/* ---------- Üst çubuk: geniş ekranda açık ----------
+   980 pikselin altında çubuk ve menü paneli koyu kalır (menü paneli koyudur). */
+
+.iris-app:has(.day-room, .ink-room) .iris-header .iris-header__bar {
+  background: linear-gradient(180deg, rgba(24, 33, 52, 0.86), rgba(24, 33, 52, 0.66));
+}
+
+@media (min-width: 980px) {
+  .iris-app:has(.day-room, .ink-room) .iris-header .iris-header__bar {
+    border-bottom-color: var(--day-line, rgba(44, 39, 64, 0.16));
+    background: linear-gradient(180deg, rgba(244, 247, 249, 0.82), rgba(244, 247, 249, 0.46));
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-brand,
+  .iris-app:has(.day-room, .ink-room) .iris-nav__link:hover,
+  .iris-app:has(.day-room, .ink-room) .iris-nav__link.is-active,
+  .iris-app:has(.day-room, .ink-room) .iris-lang__btn:hover,
+  .iris-app:has(.day-room, .ink-room) .iris-lang__btn[aria-pressed='true'],
+  .iris-app:has(.day-room, .ink-room) .iris-signout:hover {
+    color: #1b2b45;
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-nav__link,
+  .iris-app:has(.day-room, .ink-room) .iris-lang__btn,
+  .iris-app:has(.day-room, .ink-room) .iris-signout {
+    color: #44536b;
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-lang__sep {
+    color: rgba(27, 43, 69, 0.4);
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-lang__btn[aria-pressed='true'] {
+    text-decoration-color: #9e2b25;
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-signout {
+    text-decoration-color: rgba(27, 43, 69, 0.3);
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-signout:hover {
+    text-decoration-color: #9e2b25;
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-nav__link.is-active::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1.5 5.2C14 3.6 27 4.4 41 3.7S70 2.6 83 3.4c6 .4 11 .9 15.5 1.6' fill='none' stroke='%239e2b25' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  }
+
+  .iris-app:has(.day-room, .ink-room) .iris-header :focus-visible {
+    outline-color: #1b2b45;
+  }
+}
+
+/* ---------- Başlık yazısı ----------
+   Büyük başlıklar ve büyük sayılar: sıkı aralıklı, editoryal bir ekran serifi
+   (Instrument Serif). Küçük yazılar, etiketler, adlar ve gövde Libre Caslon'da
+   kalır; posta verisi Courier Prime, el yazısı Caveat. */
+
+.iris-app {
+  --font-title: 'Instrument Serif', 'Libre Caslon Text', 'Iowan Old Style', Georgia, serif;
+  --fs-hero: clamp(3.1rem, 7.2vw, 6.2rem);
+  --lh-display: 0.98;
+}
+
+.iris-app :is(.dk-title, .gl-title, .ink-room__title, .dk-road__title, .iris-brand, .summary-slide__big) {
+  font-family: var(--font-title);
+  letter-spacing: -0.03em;
+}
+
+.iris-app .dk-road__title {
+  font-size: clamp(2.2rem, 3.8vw, 3.2rem);
+  line-height: 1;
+}
+
+.iris-app .gl-title {
+  font-size: clamp(3.4rem, 10vw, 9rem);
+  line-height: 0.92;
+}

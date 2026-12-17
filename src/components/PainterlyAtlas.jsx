@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { noteClass } from '../lib/noteStyle.js';
 import '../styles/atlas.css';
 
 // Equirectangular projeksiyon: lon [-180, 180] → [0, 1000], lat [90, -90] → [0, 500].
@@ -265,21 +266,18 @@ export default function PainterlyAtlas({ home, routes = [], copy, lang }) {
           )}
           <div className="atlas-caption__body">
             <p className="salon-item__fig">
-              {activeRoute.code} ·{' '}
+              {activeRoute.code},{' '}
               {activeRoute.status === 'traveling'
                 ? copy.inFlight(activeRoute.travelDays)
-                : copy.arrivedIn(activeRoute.travelDays)}{' '}
-              · {activeRoute.distanceKm.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')} km
+                : copy.arrivedIn(activeRoute.travelDays)}
+              , {activeRoute.distanceKm.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')} km
             </p>
             <p className="atlas-caption__route">
-              {[activeRoute.from, activeRoute.to]
-                .filter((end) => end.city)
-                .map((end) => `${end.city}${end.country ? ` (${end.country})` : ''}`)
-                .join(' → ')}
-              {activeRoute.peerName ? <> — <span>{activeRoute.peerName}</span></> : null}
+              {copy.route(activeRoute.from.city, activeRoute.to.city)}
+              {activeRoute.peerName ? <>, <span>{activeRoute.peerName}</span></> : null}
             </p>
             {activeRoute.thankYouNote && (
-              <p className="salon-item__note">“{activeRoute.thankYouNote}”</p>
+              <p className={noteClass('salon-item__note', activeRoute.thankYouNote)}>“{activeRoute.thankYouNote}”</p>
             )}
           </div>
         </div>

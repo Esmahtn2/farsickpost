@@ -1,7 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
+import AmbientSky from './AmbientSky.jsx';
+import { getSeason, useTheme } from '../lib/theme.js';
 import '../styles/app.css';
 import '../styles/atlas.css';
+import '../styles/day.css';
+import '../styles/day-ink.css';
+import '../styles/sky.css';
+import '../styles/night.css';
 
 const LANGS = ['tr', 'en'];
 
@@ -13,6 +19,10 @@ const LANGS = ['tr', 'en'];
  */
 export default function AppShell({ lang, onLang, path, onNavigate, user, onLogout, children }) {
   const t = appCopy[lang];
+  const { theme: chosenTheme, toggle: toggleTheme } = useTheme();
+  const season = getSeason();
+  // Yazdırılacak şablon her zaman gündüz: kâğıda basılıyor.
+  const theme = path === '/print' ? 'day' : chosenTheme;
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const toggleRef = useRef(null);
@@ -66,7 +76,10 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
   };
 
   return (
-    <div className="iris-app">
+    <div className="iris-app" data-theme={theme} data-season={season}>
+      <div className="iris-sky" aria-hidden="true">
+        <AmbientSky theme={theme} season={season} />
+      </div>
       <header className="iris-header" ref={headerRef}>
         <div className="iris-header__bar">
           <a
@@ -133,6 +146,15 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
                   </span>
                 ))}
               </div>
+
+              <button
+                type="button"
+                className="iris-signout iris-theme-btn"
+                onClick={toggleTheme}
+                aria-label={theme === 'night' ? t.nav.themeToDayAria : t.nav.themeToNightAria}
+              >
+                {theme === 'night' ? t.nav.themeToDay : t.nav.themeToNight}
+              </button>
 
               {user && (
                 <button type="button" className="iris-signout" onClick={onLogout}>

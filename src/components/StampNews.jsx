@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
+import { buildStampStory } from '../lib/shareImage.js';
+import ShareCardButton from './ShareCardButton.jsx';
 import { StampFace, stampGoal, stampTitle } from './StampBook.jsx';
+import '../styles/share.css';
 
 /** "Sıradaki pulun": en yakın hedef ve ne kadar kaldığı; kâğıt bir fiş olarak durur. */
 export function NextStamp({ next, lang, onOpen }) {
@@ -65,6 +68,21 @@ export function StampCheer({ fresh, lang, onClose }) {
               </div>
               <p className="stamp-cheer__name">{stampTitle(copy, stamp)}</p>
               <p className="stamp-cheer__goal">{stampGoal(copy, stamp, locale)}</p>
+              <p className="stamp-cheer__share">
+                <ShareCardButton
+                  lang={lang}
+                  label={appCopy[lang].share.openStamp}
+                  filename={appCopy[lang].share.fileStamp}
+                  build={() =>
+                    buildStampStory(lang, {
+                      stamp,
+                      title: stampTitle(copy, stamp),
+                      goal: stampGoal(copy, stamp, locale),
+                      earnedAt: stamp.earnedAt,
+                    })
+                  }
+                />
+              </p>
             </li>
           ))}
         </ul>

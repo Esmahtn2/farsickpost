@@ -5,6 +5,7 @@ import PainterlyAtlas from '../components/PainterlyAtlas.jsx';
 import StampBook from '../components/StampBook.jsx';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
+import { noteClass } from '../lib/noteStyle.js';
 
 export default function SalonPage({ handle, lang, onNavigate }) {
   const t = appCopy[lang].salon;
@@ -59,13 +60,13 @@ export default function SalonPage({ handle, lang, onNavigate }) {
     <section>
       <header className="iris-page-head">
         <p className="iris-eyebrow">
-          {t.eyebrow} · @{profile.handle}
+          {t.eyebrow}, @{profile.handle}
         </p>
         <h1 className="iris-title">{profile.displayName}</h1>
         <p className="iris-lead">
           {profile.city}
           {profile.country ? `, ${profile.country}` : ''}
-          {profile.languages ? ` · ${profile.languages}` : ''}
+          {profile.languages ? `, ${profile.languages}` : ''}
         </p>
         {profile.bio && <p style={{ marginTop: '0.85rem', fontSize: '1.08rem' }}>{profile.bio}</p>}
         {profile.tastes && (
@@ -121,15 +122,17 @@ export default function SalonPage({ handle, lang, onNavigate }) {
               <figure className="salon-item" key={card.id} style={{ margin: 0 }}>
                 <CardFace code={card.code} photoUrl={card.photoUrl} alt={card.code} />
                 <p className="salon-item__fig">
-                  Fig. {String(routes.length - i).padStart(2, '0')} · {card.code} ·{' '}
-                  {ledgerCopy.daysMeta(card.travelDays)} · {card.distanceKm.toLocaleString(locale)} km
+                  Fig. {String(routes.length - i).padStart(2, '0')}, {card.code},{' '}
+                  {ledgerCopy.daysMeta(card.travelDays)}, {card.distanceKm.toLocaleString(locale)} km
                 </p>
                 <p className="salon-item__peer">
                   {card.from.city && card.to.city
-                    ? `${card.from.city} → ${card.to.city}`
+                    ? appCopy[lang].gallery.route(card.from.city, card.to.city)
                     : card.from.city || card.to.city}
                 </p>
-                {card.thankYouNote && <p className="salon-item__note">“{card.thankYouNote}”</p>}
+                {card.thankYouNote && (
+                  <p className={noteClass('salon-item__note', card.thankYouNote)}>“{card.thankYouNote}”</p>
+                )}
               </figure>
             ))}
           </div>

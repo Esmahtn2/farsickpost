@@ -7,21 +7,24 @@ import { useId } from 'react';
  * soluk gül, sıcak altın, arduvaz ve fildişi; düz guaj katmanları, üstünde
  * CSS ile ince kâğıt dokusu (bkz. .card-face--default::after).
  * Önemli öğeler y=25..175 bandında durur; geniş kartta üst ve alt biraz kırpılır.
+ * Dokuz karttan biri çizim yerine boyanmış bir kartpostal gösterir (PAINTED);
+ * diğer kartlar eski sahnelerini korur.
  */
 
 const C = {
   ivory: '#efe5cf',
-  cream: '#e6d6b8',
+  cream: '#ead3b6',
   mulberry: '#4a2234',
   mulberryDeep: '#33182a',
   plum: '#6d3b53',
-  rose: '#c4968c',
-  roseLight: '#dfbcaa',
+  rose: '#bf8a86',
+  roseLight: '#e2b9a8',
   gold: '#c79f57',
   goldLight: '#e3c890',
-  slate: '#55626e',
-  slateDeep: '#37424d',
-  slateLight: '#8f9aa0',
+  // eskiden mavi arduvaz; artık hikâyedeki akşam denizinin morumsu grisi
+  slate: '#5c4d60',
+  slateDeep: '#3a2c3c',
+  slateLight: '#9a8592',
   ink: '#2b2530',
 };
 
@@ -66,7 +69,7 @@ const SCENES = [
   },
   // Ufukta alçak güneş ve kuşlar
   {
-    sky: [C.roseLight, C.cream],
+    sky: [C.rose, C.goldLight],
     art: () => (
       <>
         <circle cx="196" cy="122" r="27" fill={C.gold} />
@@ -80,7 +83,7 @@ const SCENES = [
   },
   // Kum tepeleri ve soluk ay
   {
-    sky: [C.goldLight, C.ivory],
+    sky: [C.roseLight, C.goldLight],
     art: () => (
       <>
         <circle cx="226" cy="54" r="15" fill={C.ivory} opacity="0.9" />
@@ -111,10 +114,10 @@ const SCENES = [
   },
   // Kar başlı dağlar
   {
-    sky: [C.ivory, C.cream],
+    sky: [C.rose, C.cream],
     art: () => (
       <>
-        <circle cx="222" cy="58" r="17" fill={C.rose} />
+        <circle cx="222" cy="58" r="17" fill={C.goldLight} />
         <path d="M0 150 L58 84 L92 118 L148 52 L206 120 L240 96 L300 140 L300 200 L0 200 Z" fill={C.slateLight} />
         <path d="M148 52 L128 76 L140 72 L150 82 L160 72 L170 78 Z" fill={C.ivory} />
         <path d="M58 84 L46 98 L56 95 L64 102 L70 96 Z" fill={C.ivory} />
@@ -125,11 +128,11 @@ const SCENES = [
   },
   // Yelkenli
   {
-    sky: [C.cream, C.ivory],
+    sky: [C.roseLight, C.cream],
     art: () => (
       <>
-        <path d="M150 46 C176 40 214 42 244 48 C214 52 178 52 150 46 Z" fill={C.roseLight} />
-        <path d="M30 70 C50 66 74 67 90 70 C72 73 50 73 30 70 Z" fill={C.roseLight} opacity="0.8" />
+        <path d="M150 46 C176 40 214 42 244 48 C214 52 178 52 150 46 Z" fill={C.goldLight} opacity="0.85" />
+        <path d="M30 70 C50 66 74 67 90 70 C72 73 50 73 30 70 Z" fill={C.goldLight} opacity="0.7" />
         <rect y="124" width="300" height="76" fill={C.slate} />
         <path d="M140 52 V136" stroke={C.ink} strokeWidth="2" />
         <path d="M144 56 C162 80 176 108 182 132 H144 Z" fill={C.ivory} />
@@ -142,7 +145,7 @@ const SCENES = [
   },
   // Selviler ve tepeler
   {
-    sky: [C.goldLight, C.cream],
+    sky: [C.plum, C.roseLight],
     art: () => (
       <>
         <circle cx="80" cy="56" r="14" fill={C.ivory} opacity="0.8" />
@@ -176,6 +179,9 @@ const SCENES = [
   },
 ];
 
+// Boyanmış kart yüzü: alacakaranlıkta deniz feneri (3:2, public/assets/card-01.jpg)
+const PAINTED = '/assets/card-01.jpg';
+
 /** FNV-1a ve son karıştırma: kod ne kadar benzer olsa da dağılım dengeli kalır. */
 export function codeHash(code = '') {
   let hash = 2166136261;
@@ -199,6 +205,14 @@ export default function CardFace({ code, photoUrl, alt }) {
   }
 
   const hash = codeHash(code);
+  // Ayrı bitlerden: dokuzda biri boyalı kart olur, kalanlar eski sahnelerinde kalır
+  if ((hash >>> 19) % 9 === 0) {
+    return (
+      <div className="card-face card-face--default card-face--painted">
+        <img src={PAINTED} alt={alt} loading="lazy" width="960" height="640" />
+      </div>
+    );
+  }
   const scene = SCENES[(hash >>> 11) % SCENES.length];
   const mirror = (hash >>> 3) & 1;
   const skyId = `sky-${uid}`;

@@ -201,7 +201,7 @@ export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated
   /* ---------- İlk kurulum ---------- */
   if (mode === 'setup') {
     return (
-      <section className="ink-room">
+      <section className="ink-room ink-room--ledger">
         <div className="ink-room__inner ledger-inner">
           {header}
           <form className="room-form ledger-groups" onSubmit={onSave}>
@@ -221,7 +221,7 @@ export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated
   /* ---------- Adres ve ayarlar ---------- */
   if (mode === 'settings') {
     return (
-      <section className="ink-room">
+      <section className="ink-room ink-room--ledger">
         <div className="ink-room__inner ledger-inner">
           {header}
           <form className="room-form ledger-groups" onSubmit={onSave}>
@@ -298,7 +298,7 @@ export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated
   const penpalOpen = Boolean(user.penpalOpen);
 
   return (
-    <section className="ink-room">
+    <section className="ink-room ink-room--ledger">
       <div className="ink-room__inner">
         {header}
 

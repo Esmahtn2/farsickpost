@@ -257,6 +257,8 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, pu
       photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
       photoMine: viewerId ? isPhotoMine(row, viewerId) : false,
       isFavorite: favIds.has(row.id),
+      // Paylaşılabilir görselde karşı tarafın şehri yalnızca onun duvarı açıksa yazılır.
+      peerPublic: (isSent ? row.recipient_public : row.sender_public) === 1,
     };
   });
 
@@ -658,6 +660,7 @@ export function createAppRouter() {
     return res.json({
       profileReady: isProfileReady(db, req.user),
       assets: { deskTop: optionalAsset('desk-top.jpg') },
+      home: { city: req.user.city || '', country: req.user.country || '' },
       travelMode: req.user.travel_city
         ? { city: req.user.travel_city, country: req.user.travel_country || req.user.country }
         : null,
@@ -735,7 +738,34 @@ export function createAppRouter() {
       }).catch(() => {});
     }
 
-    return res.json(result);
+    // Paylaşılabilir görsel için yalnızca şehir, ülke, km ve gün; gönderenin duvarı gizliyse şehri boş kalır.
+    const shareRow = db
+      .prepare(
+        `SELECT c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
+                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public
+         FROM cards c INNER JOIN users s ON s.id = c.sender_id WHERE c.id = ?`,
+      )
+      .get(result.stamped.id);
+    let share = null;
+    if (shareRow) {
+      const fromCity = shareRow.origin_city || shareRow.sender_city;
+      const fromCountry = shareRow.origin_country || shareRow.sender_country;
+      share = {
+        direction: 'received',
+        fromCity: shareRow.sender_public === 1 ? fromCity : '',
+        fromCountry: fromCountry || '',
+        toCity: req.user.city || '',
+        toCountry: req.user.country || '',
+        km: distanceKm(
+          resolveCityCoords(fromCity, fromCountry),
+          resolveCityCoords(req.user.city, req.user.country),
+        ),
+        days: daysBetween(shareRow.sent_at, shareRow.stamped_at || undefined),
+        stampedAt: shareRow.stamped_at,
+      };
+    }
+
+    return res.json({ ...result, share });
   });
 
   /* -------------------- Mektup Defteri (Ledger) & Favoriler -------------------- */
@@ -860,6 +890,96 @@ export function createAppRouter() {
     );
   });
 
+  /* -------------------- Yıllık Posta Özeti (yalnızca üyenin kendi kartları) -------------------- */
+
+  router.get('/summary', requireAuth, (req, res) => {
+    reconcileExpired(db);
+    // Yeni kazanılan pullar user_stamps tablosuna yazılsın diye Pul Defteri bir kez hesaplanır.
+    buildAtlasData(db, req.user, { viewerId: req.user.id });
+
+    const me = req.user.id;
+    const year = String(new Date().getUTCFullYear());
+    const rows = db
+      .prepare(
+        `SELECT c.sender_id, c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
+                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
+                r.city AS recipient_city, r.country AS recipient_country, r.salon_public AS recipient_public
+         FROM cards c
+         INNER JOIN users s ON s.id = c.sender_id
+         INNER JOIN users r ON r.id = c.recipient_id
+         WHERE (c.sender_id = ? OR c.recipient_id = ?)
+           AND c.status = 'stamped'
+           AND substr(c.stamped_at, 1, 4) = ?`,
+      )
+      .all(me, me, year);
+
+    let sent = 0;
+    let received = 0;
+    let totalKm = 0;
+    const cities = new Set();
+    const countries = new Set();
+    const months = new Map();
+    const trips = rows.map((row) => {
+      const isSent = row.sender_id === me;
+      if (isSent) sent += 1;
+      else received += 1;
+      const fromCity = row.origin_city || row.sender_city || '';
+      const fromCountry = (row.origin_country || row.sender_country || '').toUpperCase();
+      const toCity = row.recipient_city || '';
+      const toCountry = (row.recipient_country || '').toUpperCase();
+      const km = distanceKm(resolveCityCoords(fromCity, fromCountry), resolveCityCoords(toCity, toCountry));
+      totalKm += km;
+      const peerCity = isSent ? toCity : fromCity;
+      const peerCountry = isSent ? toCountry : fromCountry;
+      if (peerCity) cities.add(`${peerCity.toLocaleLowerCase('tr')}|${peerCountry}`);
+      if (peerCountry) countries.add(peerCountry);
+      const month = String(row.stamped_at).slice(0, 7);
+      months.set(month, (months.get(month) || 0) + 1);
+      // Karşı tarafın şehri yalnızca onun duvarı açıksa döner; ülkesi her zaman.
+      const peerPublic = (isSent ? row.recipient_public : row.sender_public) === 1;
+      return {
+        direction: isSent ? 'sent' : 'received',
+        km,
+        days: daysBetween(row.sent_at, row.stamped_at || undefined),
+        from: { city: isSent || peerPublic ? fromCity : '', country: fromCountry },
+        to: { city: !isSent || peerPublic ? toCity : '', country: toCountry },
+      };
+    });
+
+    const pick = (better) => trips.reduce((best, trip) => (!best || better(trip, best) ? trip : best), null);
+    const longest = pick((a, b) => a.km > b.km);
+    const fastest = pick((a, b) => a.days < b.days || (a.days === b.days && a.km > b.km));
+    const slowest = pick((a, b) => a.days > b.days);
+    let busiestMonth = null;
+    for (const [month, count] of months) {
+      if (!busiestMonth || count > busiestMonth.count) busiestMonth = { month, count };
+    }
+
+    const stampsEarned = db
+      .prepare('SELECT COUNT(*) AS n FROM user_stamps WHERE user_id = ? AND substr(earned_at, 1, 4) = ?')
+      .get(me, year).n;
+    const penpals = db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM penpal_matches WHERE (user_a = ? OR user_b = ?) AND substr(created_at, 1, 4) = ?',
+      )
+      .get(me, me, year).n;
+
+    return res.json({
+      year: Number(year),
+      sent,
+      received,
+      totalKm,
+      cities: cities.size,
+      countries: countries.size,
+      longest,
+      fastest,
+      slowest,
+      busiestMonth,
+      stampsEarned: Number(stampsEarned || 0),
+      penpals: Number(penpals || 0),
+    });
+  });
+
   /* -------------------- Kamuya Açık Sergi Duvarı (/@handle) -------------------- */
 
   router.get('/salon/:handle', (req, res) => {
@@ -907,9 +1027,7 @@ export function createAppRouter() {
 
     // Gizlilik kuralı: kart yalnızca ALICININ duvarı açıksa sergilenir (not ve fotoğraf alıcıya aittir).
     // Gönderenin duvarı kapalıysa adı, kullanıcı adı, çıkış şehri ve ülkesi döndürülmez.
-    const rows = db
-      .prepare(
-        `SELECT c.*,
+    const gallerySelect = `SELECT c.*,
                 s.handle AS sender_handle, s.display_name AS sender_name,
                 s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
                 r.handle AS recipient_handle, r.display_name AS recipient_name,
@@ -918,13 +1036,26 @@ export function createAppRouter() {
          INNER JOIN users s ON s.id = c.sender_id
          INNER JOIN users r ON r.id = c.recipient_id
          WHERE c.status = 'stamped'
-           AND r.salon_public = 1
-         ORDER BY c.stamped_at DESC
-         LIMIT 24`,
-      )
-      .all();
+           AND r.salon_public = 1`;
+    const offset = Math.max(0, Math.min(5000, Number.parseInt(req.query.offset, 10) || 0));
+    const rows = db.prepare(`${gallerySelect} ORDER BY c.stamped_at DESC LIMIT 24 OFFSET ?`).all(offset);
+    const total = db
+      .prepare(`SELECT COUNT(*) AS n FROM cards c INNER JOIN users r ON r.id = c.recipient_id WHERE c.status = 'stamped' AND r.salon_public = 1`)
+      .get().n;
 
-    const cards = rows.map((row) => {
+    // Bugünün kartı: aynı sergi kuralları, yalnızca fotoğraflı kartlar. Seçim İstanbul takvim gününün
+    // karmasından gelir; böylece gün boyunca herkes aynı kartı görür. Bugün damgalananlar ertesi güne kalır.
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+    const photoFilter = "AND c.photo_path IS NOT NULL AND c.photo_path != ''";
+    let photoRows = db
+      .prepare(`${gallerySelect} ${photoFilter} AND c.stamped_at < ? ORDER BY c.id`)
+      .all(today);
+    if (photoRows.length === 0) photoRows = db.prepare(`${gallerySelect} ${photoFilter} ORDER BY c.id`).all();
+    let dayHash = 2166136261;
+    for (const ch of today) dayHash = Math.imul(dayHash ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const featuredRow = photoRows.length ? photoRows[dayHash % photoRows.length] : null;
+
+    const toCard = (row) => {
       const fromCity = row.origin_city || row.sender_city;
       const fromCountry = row.origin_country || row.sender_country;
       const senderPublic = row.sender_public === 1;
@@ -948,7 +1079,8 @@ export function createAppRouter() {
         thankYouNote: row.thank_you_note,
         photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
       };
-    });
+    };
+    const cards = rows.map(toCard);
 
     return res.json({
       assets: {
@@ -956,6 +1088,8 @@ export function createAppRouter() {
         postcardBack: optionalAsset('postcard-back.jpg'),
       },
       cards,
+      total: Number(total),
+      featured: featuredRow ? toCard(featuredRow) : null,
     });
   });
 

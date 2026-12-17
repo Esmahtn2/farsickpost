@@ -6,7 +6,11 @@ import { NextStamp, StampCheer } from '../components/StampNews.jsx';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
 import { cleanPostcardImage } from '../lib/imageClean.js';
+import { noteClass } from '../lib/noteStyle.js';
+import ShareCardButton from '../components/ShareCardButton.jsx';
+import { buildCardStory } from '../lib/shareImage.js';
 import '../styles/room.css';
+import '../styles/summary.css';
 
 const GROUPS = ['sent', 'received', 'favorites', 'map', 'stamps'];
 const SENT_FILTERS = ['all', 'traveling', 'arrived', 'expired'];
@@ -53,7 +57,7 @@ function parseDate(value) {
  * fotoğraf ekleyebilir; ilk eklenen kalır ve yalnızca ekleyen değiştirir.
  * Alıcı, kendisine doğru yoldaki kartları burada görmez.
  */
-export default function CardsPage({ lang, initialTab = 'sent' }) {
+export default function CardsPage({ lang, initialTab = 'sent', onNavigate }) {
   const t = appCopy[lang].cards;
   const atlasCopy = appCopy[lang].atlas;
   const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
@@ -121,6 +125,17 @@ export default function CardsPage({ lang, initialTab = 'sent' }) {
       photoUrl: r.photoUrl,
       photoMine: r.photoMine,
       isFavorite: r.isFavorite,
+      // Paylaşılabilir görsel: karşı tarafın şehri yalnızca duvarı açıksa, yoksa ülkesi.
+      share: {
+        direction: r.direction,
+        fromCity: r.direction === 'sent' || r.peerPublic ? r.from.city : '',
+        fromCountry: r.from.country,
+        toCity: r.direction === 'received' || r.peerPublic ? r.to.city : '',
+        toCountry: r.to.country,
+        km: r.distanceKm,
+        days: r.travelDays,
+        stampedAt: r.stampedAt,
+      },
     });
 
     const sentLive = routes.filter((r) => r.direction === 'sent').map(fromRoute);
@@ -219,7 +234,7 @@ export default function CardsPage({ lang, initialTab = 'sent' }) {
 
   if (failed || !atlas) {
     return (
-      <section className="ink-room">
+      <section className="ink-room ink-room--cards">
         <div className="ink-room__inner">
           <p className="ink-room__lead">{failed ? t.loadError : '…'}</p>
         </div>
@@ -254,7 +269,7 @@ export default function CardsPage({ lang, initialTab = 'sent' }) {
   };
 
   return (
-    <section className="ink-room">
+    <section className="ink-room ink-room--cards">
       <div className="ink-room__inner">
         <header className="cards-head">
           <div className="cards-head__intro">
@@ -287,6 +302,21 @@ export default function CardsPage({ lang, initialTab = 'sent' }) {
             />
           </div>
         </header>
+
+        <p className="summary-banner">
+          <a
+            href="/summary"
+            className="summary-banner__link"
+            onClick={(e) => {
+              if (!onNavigate) return;
+              e.preventDefault();
+              onNavigate('/summary');
+            }}
+          >
+            {appCopy[lang].summary.link(new Date().getFullYear())}
+          </a>
+          <span className="summary-banner__note">{appCopy[lang].summary.linkNote}</span>
+        </p>
 
         {atlas.freshStamps?.length > 0 && (
           <StampCheer fresh={atlas.freshStamps} lang={lang} onClose={closeCheer} />
@@ -425,7 +455,17 @@ export default function CardsPage({ lang, initialTab = 'sent' }) {
                         <p className="card-tile__meta">
                           {whenText(card)}, {fmtDate(card.sentAt)}
                         </p>
-                        {card.note && <p className="card-tile__note">“{card.note}”</p>}
+                        {card.note && <p className={noteClass('card-tile__note', card.note)}>“{card.note}”</p>}
+
+                        {card.status === 'stamped' && card.share && (
+                          <p className="card-tile__actions">
+                            <ShareCardButton
+                              lang={lang}
+                              filename={appCopy[lang].share.fileCard}
+                              build={() => buildCardStory(lang, card.share)}
+                            />
+                          </p>
+                        )}
 
                         {(canAdd || card.photoMine) && (
                           <p className="card-tile__actions">

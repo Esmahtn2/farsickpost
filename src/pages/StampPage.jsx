@@ -1,9 +1,13 @@
 import { useId, useState } from 'react';
 import StampNews from '../components/StampNews.jsx';
+import ShareCardButton from '../components/ShareCardButton.jsx';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
 import { cleanPostcardImage } from '../lib/imageClean.js';
+import { noteClass } from '../lib/noteStyle.js';
+import { buildCardStory } from '../lib/shareImage.js';
 import '../styles/room.css';
+import '../styles/share.css';
 
 function StampSeal({ date }) {
   const ringId = useId();
@@ -52,7 +56,7 @@ function PostmarkCorner({ date }) {
   );
 }
 
-export default function StampPage({ lang, devMode }) {
+export default function StampPage({ lang, devMode, onNavigate }) {
   const t = appCopy[lang].stamp;
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
@@ -97,7 +101,7 @@ export default function StampPage({ lang, devMode }) {
     setSubmitting(false);
 
     if (res.ok) {
-      setStamped(res.data.stamped);
+      setStamped({ ...res.data.stamped, share: res.data.share || null });
       setCode('');
       setNote('');
       setPhotoDataUrl('');
@@ -119,7 +123,7 @@ export default function StampPage({ lang, devMode }) {
   };
 
   return (
-    <section className="ink-room">
+    <section className="ink-room ink-room--stamp">
       <div className="ink-room__inner stamp-layout">
         <header className="stamp-head">
           <h1 className="ink-room__title">{t.title}</h1>
@@ -151,9 +155,19 @@ export default function StampPage({ lang, devMode }) {
                   <img src={stamped.photoUrl} alt={stamped.code} />
                 </div>
               )}
-              <button type="button" className="iris-btn iris-btn--secondary" onClick={() => setStamped(null)}>
-                {t.stampAnother}
-              </button>
+              <div className="share-actions">
+                {stamped.share && (
+                  <ShareCardButton
+                    lang={lang}
+                    className="iris-btn"
+                    filename={appCopy[lang].share.fileCard}
+                    build={() => buildCardStory(lang, stamped.share)}
+                  />
+                )}
+                <button type="button" className="iris-btn iris-btn--secondary" onClick={() => setStamped(null)}>
+                  {t.stampAnother}
+                </button>
+              </div>
             </div>
           ) : (
             <form className="arrival-card__form" onSubmit={onSubmit} noValidate>
@@ -177,6 +191,20 @@ export default function StampPage({ lang, devMode }) {
                     {t.helpItems.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
+                    <li>
+                      {appCopy[lang].print.stampHelpText}{' '}
+                      <a
+                        href="/print"
+                        className="stamp-help__print"
+                        onClick={(e) => {
+                          if (!onNavigate) return;
+                          e.preventDefault();
+                          onNavigate('/print');
+                        }}
+                      >
+                        {appCopy[lang].print.stampHelpLink}
+                      </a>
+                    </li>
                   </ul>
                 </details>
               </div>
@@ -185,6 +213,7 @@ export default function StampPage({ lang, devMode }) {
                 <label htmlFor="iris-stamp-note">{t.noteLabel}</label>
                 <textarea
                   id="iris-stamp-note"
+                  className={noteClass('arrival-card__textarea', note)}
                   maxLength={600}
                   rows={6}
                   placeholder={t.notePlaceholder}

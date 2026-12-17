@@ -1,0 +1,254 @@
+/* ---------- Kart arkası şablonu (/print) ----------
+   Ekranda koyu odada iki beyaz A4 yaprak (sütuna sığacak kadar küçültülmüş);
+   yazdırırken site çerçevesi gizlenir, yaprak gerçek boyutta çıkar:
+   1. sayfa yatay A4, dört A6 kart arkası (148 x 105 mm); 2. sayfa dikey A4,
+   24 kod etiketi (3 sütun, 8 satır, 70 x 37 mm). */
+
+.print-inner {
+  width: min(100% - 2.5rem, 64rem);
+}
+
+.print-intro {
+  margin-bottom: 2.4rem;
+}
+
+.print-intro__steps {
+  max-width: 38rem;
+  margin: 1.2rem 0 1.6rem;
+  padding-left: 1.3rem;
+  color: var(--ivory-text, rgba(244, 239, 230, 0.92));
+  font-size: var(--fs-body-dark, 1.18rem);
+  line-height: var(--lh-body, 1.6);
+}
+
+.print-intro__steps li + li {
+  margin-top: 0.4rem;
+}
+
+.print-caption {
+  margin: 2.2rem 0 0.8rem;
+  color: var(--ivory-text, rgba(244, 239, 230, 0.92));
+  font: italic var(--fw-display, 500) var(--fs-heading, 1.5rem) / 1.2 var(--font-display, Georgia, serif);
+}
+
+.print-frame {
+  width: 100%;
+  overflow: hidden;
+}
+
+.print-sheet {
+  box-sizing: border-box;
+  color: #2b2530;
+  background: #fffdf8;
+  box-shadow: 0 1.6rem 2.2rem -1.2rem rgba(0, 0, 0, 0.8);
+  font-family: var(--font-body, 'EB Garamond', Georgia, serif);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-sheet p {
+  margin: 0;
+}
+
+/* ---------- 1. sayfa: dört kart arkası ---------- */
+.print-sheet--backs {
+  display: grid;
+  grid-template-columns: repeat(2, 148.5mm);
+  grid-template-rows: repeat(2, 105mm);
+  width: 297mm;
+  height: 210mm;
+}
+
+.pc-back {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0.3mm minmax(0, 1fr);
+  gap: 0 6mm;
+  padding: 8mm 8mm 7mm;
+  outline: 0.25mm dashed rgba(43, 37, 48, 0.32);
+  outline-offset: -0.125mm;
+}
+
+.pc-back__left {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4mm;
+  min-width: 0;
+}
+
+.pc-back__code {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4mm;
+  font-size: 10.5pt;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pc-back__iris {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.pc-back__blank,
+.code-label__blank {
+  flex: 1;
+  min-width: 10mm;
+  border-bottom: 0.3mm solid rgba(43, 37, 48, 0.6);
+  transform: translateY(-0.6mm);
+}
+
+.pc-back__mark {
+  color: rgba(43, 37, 48, 0.62);
+  font: italic 500 8pt / 1 var(--font-display, 'Fraunces', Georgia, serif);
+}
+
+.pc-back__divider {
+  width: 0.3mm;
+  background: rgba(43, 37, 48, 0.42);
+}
+
+.pc-back__right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pc-back__stamp {
+  display: grid;
+  place-items: center;
+  align-self: flex-end;
+  width: 22mm;
+  height: 26mm;
+  border: 0.35mm dashed rgba(43, 37, 48, 0.5);
+  color: rgba(43, 37, 48, 0.45);
+  font: italic 500 8pt / 1 var(--font-body, 'EB Garamond', Georgia, serif);
+}
+
+.pc-back__lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: 1;
+  gap: 8.5mm;
+  padding-bottom: 1.5mm;
+}
+
+.pc-back__lines span {
+  display: block;
+  border-bottom: 0.3mm solid rgba(43, 37, 48, 0.5);
+}
+
+/* ---------- 2. sayfa: kod etiketleri ---------- */
+.print-sheet--labels {
+  display: grid;
+  grid-template-columns: repeat(3, 70mm);
+  grid-template-rows: repeat(8, 37.125mm);
+  width: 210mm;
+  height: 297mm;
+}
+
+.print-frame--labels .print-sheet--labels {
+  max-width: none;
+}
+
+.code-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4mm;
+  padding: 0 7mm;
+  outline: 0.25mm dashed rgba(43, 37, 48, 0.28);
+  outline-offset: -0.125mm;
+}
+
+.code-label__title {
+  font: italic 500 10pt / 1 var(--font-display, 'Fraunces', Georgia, serif);
+}
+
+.code-label__line {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4mm;
+  font-size: 11pt;
+}
+
+.code-label__iris {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Yazdırma ---------- */
+@media print {
+  @page backs {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  @page labels {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html:has(.print-room),
+  body:has(.print-room) {
+    background: #fff !important;
+  }
+
+  .iris-app:has(.print-room) {
+    min-height: 0 !important;
+    background: none !important;
+  }
+
+  .iris-app:has(.print-room) .iris-header,
+  .print-room .print-intro,
+  .print-room .print-caption {
+    display: none !important;
+  }
+
+  .iris-app:has(.print-room) .iris-main {
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .iris-main > .print-room,
+  .print-room {
+    width: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+  }
+
+  .iris-main > .print-room::before,
+  .iris-main > .print-room::after {
+    display: none !important;
+  }
+
+  .print-room .print-inner {
+    width: auto !important;
+    margin: 0 !important;
+  }
+
+  .print-frame {
+    overflow: visible;
+  }
+
+  .print-sheet {
+    zoom: 1 !important;
+    box-shadow: none;
+    background: #fff;
+  }
+
+  .print-sheet--backs {
+    page: backs;
+    break-after: page;
+  }
+
+  .print-sheet--labels {
+    page: labels;
+  }
+}

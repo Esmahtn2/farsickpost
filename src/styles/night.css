@@ -1,0 +1,78 @@
+/* ---------- Gece teması ----------
+   Lacivert gece göğü; kâğıt yapraklar, zarflar ve kartlar krem kalır.
+   Zeminde duran yazılar gümüşe, zeminde duran kırmızı bağlantılar açık
+   mercana döner. Krem yüzeylerin içindeki yazı her zaman koyu mürekkeptir. */
+
+.iris-app[data-theme='night'] :is(.day-room, .ink-room) {
+  --day-paper-sky: #0d1422;
+  --day-ink: #e8ebf2;
+  --day-ink-soft: #aab4c8;
+  --day-line: rgba(232, 235, 242, 0.2);
+  --day-seal-sky: #ef8f84;
+  --day-hover: rgba(255, 255, 255, 0.07);
+  --day-dash: rgba(232, 235, 242, 0.32);
+  --day-error: #ffa397;
+  --day-grain: none;
+}
+
+.iris-app[data-theme='night'] .iris-main :is(.day-room, .ink-room) :focus-visible {
+  outline-color: #e8ebf2;
+}
+
+/* ---------- Üst çubuk ---------- */
+
+.iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-header .iris-header__bar {
+  border-bottom-color: rgba(232, 235, 242, 0.16);
+  background: linear-gradient(180deg, rgba(10, 15, 27, 0.86), rgba(10, 15, 27, 0.55));
+}
+
+@media (min-width: 980px) {
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-brand,
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-nav__link:hover,
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-nav__link.is-active,
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-lang__btn:hover,
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-lang__btn[aria-pressed='true'],
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-signout:hover {
+    color: #f1f3f8;
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-nav__link,
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-lang__btn,
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-signout {
+    color: #aab4c8;
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-lang__sep {
+    color: rgba(232, 235, 242, 0.4);
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-lang__btn[aria-pressed='true'] {
+    text-decoration-color: #ef8f84;
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-signout {
+    text-decoration-color: rgba(232, 235, 242, 0.3);
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-signout:hover {
+    text-decoration-color: #ef8f84;
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-nav__link.is-active::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 8' preserveAspectRatio='none'%3E%3Cpath d='M1.5 5.2C14 3.6 27 4.4 41 3.7S70 2.6 83 3.4c6 .4 11 .9 15.5 1.6' fill='none' stroke='%23ef8f84' stroke-width='1.7' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  }
+
+  .iris-app[data-theme='night']:has(.day-room, .ink-room) .iris-header :focus-visible {
+    outline-color: #e8ebf2;
+  }
+}
+
+/* ---------- Zarf ve kart gölgeleri: gece zeminde koyu gölge yerine yumuşak ışık ---------- */
+
+.iris-app[data-theme='night'] .dk-envelope {
+  filter: drop-shadow(0 1rem 1.2rem rgba(0, 0, 0, 0.55));
+}
+
+.iris-app[data-theme='night'] .dk-postmark {
+  opacity: 0.4;
+}

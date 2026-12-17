@@ -1,0 +1,66 @@
+/* ---------- Yazı Masası: selamlaşma notu ve şablon bağlantısı ----------
+   Not, açılan zarf kâğıdının altına iliştirilmiş küçük, hafif eğik bir fiş:
+   soluk sarı kâğıt, solda ince mühür kırmızısı çizgi. */
+
+.greet-note {
+  width: min(100%, 30rem);
+  margin: 1.8rem 0 0 auto;
+  padding: 1rem 1.2rem 1.05rem 1.3rem;
+  border-left: 3px solid color-mix(in srgb, var(--seal, #9e2b25) 70%, transparent);
+  color: var(--ink, #1c2633);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 3rem),
+    #efe2c2;
+  box-shadow: 0 0.8rem 1.2rem -0.9rem rgba(40, 24, 10, 0.6);
+  transform: rotate(0.8deg);
+}
+
+.greet-note p {
+  margin: 0;
+}
+
+.greet-note__lead {
+  font: italic var(--fw-display, 500) 1.22rem / 1.4 var(--font-display, Georgia, serif);
+  text-wrap: pretty;
+}
+
+.greet-note__thanks {
+  margin-top: 0.45rem !important;
+  font-size: var(--fs-body, 1.12rem);
+  line-height: var(--lh-tight, 1.35);
+}
+
+.greet-note__hint {
+  margin-top: 0.4rem !important;
+  color: var(--ink-muted, #6a4f5c);
+  font-size: var(--fs-small, 0.98rem);
+  line-height: var(--lh-tight, 1.35);
+}
+
+/* Zarfın altında, koyu masada düz yazı bağlantı */
+.desk-print-link {
+  margin-top: 0.4rem;
+  color: var(--ivory-muted, rgba(244, 239, 230, 0.8));
+  font-size: var(--fs-small, 0.98rem);
+  font-weight: var(--fw-ui, 600);
+  text-decoration: underline;
+  text-decoration-color: var(--honey-line, rgba(217, 192, 138, 0.5));
+  text-underline-offset: 0.22em;
+}
+
+.desk-print-link:focus-visible {
+  outline: 2px solid var(--brass-pale, #d9c08a);
+  outline-offset: 3px;
+}
+
+.desk-print-link:hover {
+  color: var(--brass-pale, #d9c08a);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 40rem) {
+  .greet-note {
+    margin-inline: 0;
+    transform: rotate(0.4deg);
+  }
+}

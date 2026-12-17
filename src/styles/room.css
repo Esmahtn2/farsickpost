@@ -1,12 +1,12 @@
 /* ---------- Mürekkep odası: Kartlarım, Profil, Adres ve ayarlar ----------
-   Koyu lacivert bir kayıt odası; içerik fildişi defter yapraklarında durur.
+   Sıcak koyu kahve bir oda, eski zarf astarı ve altın ışık; içerik fildişi
+   defter yapraklarında durur.
    Sergi (duvar) ve Yazı Masası (ceviz) ile aynı dil: karanlık yüzey,
    üstünde sıcak gölgeli kâğıt. */
 
 .ink-room {
-  --room: #1f2b3b;
-  --room-deep: #151d29;
-  --room-lit: #2e3e53;
+  /* Sıcak koyu kahve oda, eski altın ışık, bal rengi ince çizgi (renkler app.css'te) */
+  --rose-line: var(--honey-line);
   --sheet: #f3ead6;
   --sheet-rule: rgba(28, 38, 51, 0.16);
   --brass-pale: #d9c08a;
@@ -18,10 +18,36 @@
   margin: -2.6rem 0 -5rem calc(50% - 50vw); /* .iris-main iç boşluğunu kapatır */
   padding: 4.5rem 0 6rem;
   color: var(--paper, #f4efe6);
+  /* Katmanlar üstten alta: kenar kararması, sayfaya özel iz (--room-mark),
+     zarf astarı, kâğıt dokusu, lamba ışığı, sıcak perde, (ileride) fotoğraf */
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .22 -.05'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"),
-    radial-gradient(80% 60% at 22% 0%, var(--room-lit), transparent 70%),
-    linear-gradient(180deg, var(--room) 0%, var(--room-deep) 100%);
+    var(--room-vignette),
+    var(--room-mark, linear-gradient(transparent, transparent)),
+    var(--liner) 0 0 / 22px 22px,
+    var(--room-grain),
+    radial-gradient(80% 60% at 22% 0%, color-mix(in srgb, var(--room-lit) 85%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--room) 88%, transparent) 0%, color-mix(in srgb, var(--room-deep) 92%, transparent) 100%),
+    var(--page-photo) center top / cover no-repeat,
+    var(--room-deep);
+}
+
+/* Damgala: odada soluk, altın bir posta damgası izi (açıklamanın altında) */
+.ink-room--stamp {
+  --room-mark: var(--postmark-gold) left max(0.5rem, calc(50% - 40rem)) top 37rem / 22rem auto no-repeat;
+  --light-x: 26%;
+  --light-w: 66%;
+}
+
+/* Yazı Masası ışığı zarfın arkasında (desk.css), diğer odalarda başlığın üstünde */
+@media (max-width: 767px) {
+  .ink-room {
+    --light-x: -30%;
+    --light-w: 120%;
+  }
+
+  .ink-room--stamp {
+    --room-mark: var(--postmark-gold) right -3rem top 2rem / 15rem auto no-repeat;
+  }
 }
 
 .ink-room__inner {
@@ -40,29 +66,32 @@
 
 .ink-room__title {
   margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(2.9rem, 6vw, 5rem);
+  font-family: var(--font-display);
+  font-size: var(--fs-hero);
   font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.012em;
-  line-height: 0.98;
+  font-weight: var(--fw-hero);
+  letter-spacing: -0.005em;
+  line-height: var(--lh-display);
+  text-wrap: balance;
 }
 
 .ink-room__subtitle {
   margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
   font-style: italic;
-  font-weight: 500;
-  line-height: 1.05;
+  font-weight: var(--fw-display);
+  line-height: var(--lh-display);
+  text-wrap: balance;
 }
 
 .ink-room__lead {
   max-width: 34rem;
   margin: 1.2rem 0 0;
-  font-size: 1.18rem;
-  line-height: 1.5;
-  opacity: 0.86;
+  color: var(--ivory-text);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
 }
 
 .room-sr {
@@ -96,16 +125,18 @@
 }
 
 .room-sheet__title {
-  margin: 0 0 0.4rem;
-  font: italic 500 1.9rem / 1.1 var(--serif);
+  margin: 0 0 0.45rem;
+  font: italic var(--fw-display) var(--fs-heading) / 1.15 var(--font-display);
+  text-wrap: balance;
 }
 
 .room-sheet__hint {
-  max-width: 38rem;
+  max-width: var(--measure);
   margin: 0 0 1.4rem;
-  font-size: 1.02rem;
-  line-height: 1.5;
-  color: rgba(28, 38, 51, 0.74);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+  text-wrap: pretty;
 }
 
 /* Yaprak içindeki eski kart çerçevesi (harita) düzleşir */
@@ -133,8 +164,10 @@
   border: 0;
   border-bottom: 2px solid transparent;
   font: inherit;
-  font-size: 1.08rem;
-  color: rgba(28, 38, 51, 0.66);
+  font-size: var(--fs-tab);
+  font-weight: var(--fw-ui);
+  line-height: 1.3;
+  color: var(--ink-muted);
   white-space: nowrap;
   background: transparent;
   cursor: pointer;
@@ -146,18 +179,18 @@
 
 .room-tab.is-active {
   color: var(--ink);
-  font-weight: 600;
-  border-bottom-color: var(--seal, #9e2b25);
+  border-bottom: 3px solid var(--seal, #9e2b25);
+  padding-bottom: calc(0.55rem - 1px);
 }
 
 /* Sayılar: küçük, düz rakam; etiketin yanında sessizce durur */
 .room-tab__count {
   margin-left: 0.35rem;
-  font-size: 0.84rem;
+  font-size: 0.94rem;
   font-style: normal;
-  font-weight: 400;
+  font-weight: 500;
   font-variant-numeric: lining-nums tabular-nums;
-  color: rgba(28, 38, 51, 0.5);
+  color: rgba(28, 38, 51, 0.62);
 }
 
 .room-tab.is-active .room-tab__count,
@@ -176,8 +209,9 @@
 .room-switch a {
   padding-bottom: 0.3rem;
   border-bottom: 2px solid transparent;
-  font-size: 1.12rem;
-  color: rgba(244, 239, 230, 0.7);
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-ui);
+  color: var(--ivory-muted);
   text-decoration: none;
 }
 
@@ -187,7 +221,6 @@
 
 .room-switch a[aria-current='page'] {
   color: var(--paper, #f4efe6);
-  font-weight: 600;
   border-bottom-color: var(--brass-pale);
 }
 
@@ -252,8 +285,10 @@
 }
 
 .cards-sums dt {
-  font-size: 1.02rem;
+  color: var(--ink-label);
+  font-size: var(--fs-label);
   font-style: italic;
+  font-weight: var(--fw-label);
   white-space: nowrap;
 }
 
@@ -270,22 +305,25 @@
   margin: 0;
   font-family: var(--serif);
   font-size: 1.3rem;
-  font-weight: 600;
+  font-weight: 400;
   font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
 }
 
 .cards-empty,
 .cards-note {
   max-width: 36rem;
   margin: 1.4rem 0 0.6rem;
-  font-size: 1.1rem;
-  line-height: 1.5;
-  color: rgba(28, 38, 51, 0.78);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--ink-muted);
+  text-wrap: pretty;
 }
 
 .cards-note {
   margin-top: 0;
-  font-size: 1rem;
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
 }
 
 .cards-note--foot {
@@ -303,9 +341,10 @@
   padding: 0.15rem 0;
   border: 0;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.06rem;
   font-style: italic;
-  color: rgba(28, 38, 51, 0.62);
+  font-weight: var(--fw-ui);
+  color: var(--ink-muted);
   white-space: nowrap;
   background: transparent;
   cursor: pointer;
@@ -390,10 +429,9 @@
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.3rem 0.1rem 0.34rem;
-  font: italic 500 0.86rem / 1.1 var(--serif);
+  font: 400 0.86rem / 1.1 var(--font-type);
   letter-spacing: 0.02em;
-  color: rgba(28, 38, 51, 0.6);
-  font-variant-numeric: lining-nums;
+  color: var(--ink-muted);
   white-space: nowrap;
 }
 
@@ -431,6 +469,11 @@
   pointer-events: none;
 }
 
+/* Boyanmış kart: tablonun kendi dokusu var, kâğıt dokusu yalnız hafifçe */
+.card-face--painted::after {
+  opacity: 0.25;
+}
+
 .cards-fav {
   position: absolute;
   top: 0.8rem;
@@ -455,29 +498,26 @@
 
 /* Kartın altında iki sakin satır: kim ve nerede; durum ve tarih */
 .card-tile__peer {
-  font-size: 1.04rem;
-  line-height: 1.35;
-  color: rgba(28, 38, 51, 0.72);
+  font-size: 1.1rem;
+  line-height: var(--lh-tight);
+  color: var(--ink-muted);
 }
 
 .card-tile__peer strong {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .card-tile__meta {
-  margin-top: 0.1rem !important;
-  font-size: 0.96rem;
-  line-height: 1.4;
-  font-style: italic;
-  color: rgba(28, 38, 51, 0.66);
-  font-variant-numeric: lining-nums;
+  margin-top: 0.2rem !important;
+  font: 400 0.86rem / var(--lh-tight) var(--font-type);
+  color: var(--ink-muted);
 }
 
-/* Teşekkür notu: kartın arkasına mürekkeple yazılmış gibi */
+/* Teşekkür notu: kartın arkasına elle yazılmış */
 .card-tile__note {
   margin-top: 0.55rem !important;
-  font: italic 500 1.14rem / 1.32 var(--serif);
+  font: 500 calc(1.1rem * var(--hand-scale)) / 1.2 var(--font-hand);
   color: #2f3d5c;
   transform: rotate(-0.6deg);
   transform-origin: 0 50%;
@@ -488,11 +528,11 @@
   flex-wrap: wrap;
   gap: 0.2rem 1.1rem;
   margin-top: 0.45rem !important;
-  font-size: 0.96rem;
+  font-size: var(--fs-small);
 }
 
 .card-tile__actions .room-link {
-  font-size: 0.96rem;
+  font-size: 1rem;
 }
 
 .cards-more {
@@ -501,9 +541,9 @@
   align-items: baseline;
   gap: 0.3rem 1.2rem;
   margin: 2.8rem 0 0;
-  font-size: 0.98rem;
+  font-size: var(--fs-small);
   font-style: italic;
-  color: rgba(28, 38, 51, 0.66);
+  color: var(--ink-muted);
 }
 
 .card-tile__error {
@@ -533,7 +573,7 @@
 .cards-stamps__head p {
   margin: 0;
   font-style: italic;
-  opacity: 0.8;
+  opacity: 0.9;
 }
 
 /* ---------- Profil ve ayarlar formu ---------- */
@@ -541,8 +581,8 @@
 .room-notice {
   margin: 1.8rem 0 0;
   padding: 0.9rem 1.1rem;
-  font-size: 1.05rem;
-  line-height: 1.45;
+  font-size: var(--fs-body);
+  line-height: var(--lh-tight);
   color: var(--ink);
   background: var(--brass-pale);
 }
@@ -563,17 +603,19 @@
 }
 
 .room-sheet .iris-field label {
-  font-size: 0.98rem;
+  font-size: var(--fs-label);
   font-style: italic;
+  font-weight: var(--fw-label);
   letter-spacing: 0;
   text-transform: none;
-  color: rgba(28, 38, 51, 0.72);
+  color: var(--ink-label);
 }
 
 /* Düğme gibi görünen dosya seçme etiketi alan etiketi biçimini almasın */
 .room-sheet .iris-field label.iris-ghost-btn {
-  font-size: 1rem;
+  font-size: var(--fs-ui);
   font-style: normal;
+  font-weight: var(--fw-btn);
   color: var(--ink);
   opacity: 1;
   cursor: pointer;
@@ -586,7 +628,7 @@
   border: 0;
   border-bottom: 1px solid rgba(28, 38, 51, 0.45);
   border-radius: 0;
-  font-size: 1.12rem;
+  font-size: var(--fs-input);
   background: transparent;
   box-shadow: none;
 }
@@ -612,7 +654,7 @@
 }
 
 .room-share code {
-  font: 600 1.05rem / 1.2 var(--serif);
+  font: 400 1rem / 1.2 var(--font-type);
   letter-spacing: 0.02em;
 }
 
@@ -621,8 +663,9 @@
   padding: 0.15rem 0;
   border: 0;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.06rem;
   font-style: normal;
+  font-weight: var(--fw-ui);
   color: var(--ink, #1c2633);
   text-decoration: underline;
   text-decoration-color: rgba(158, 43, 37, 0.55);
@@ -647,7 +690,7 @@
 
 .room-feedback {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-body);
 }
 
 .room-feedback.is-error {
@@ -677,10 +720,11 @@
   margin: 0 0 1.4rem;
   padding-left: 1.1rem;
   border-left: 1px solid rgba(217, 192, 138, 0.55);
-  font-size: 1.05rem;
+  color: var(--ivory-text);
+  font-size: var(--fs-body-dark);
   font-style: italic;
-  line-height: 1.45;
-  opacity: 0.84;
+  line-height: var(--lh-body);
+  text-wrap: pretty;
 }
 
 /* Tanışma kartı: çift çerçeveli fildişi kart, köşesinde baş harfli pul yeri,
@@ -690,6 +734,8 @@
   padding: 2rem 2.2rem 1.7rem;
   color: var(--ink);
   background:
+    /* soluk bir posta damgası izi, alt köşede */
+    var(--postmark-ink) right 0.8rem bottom 0.9rem / 10.5rem auto no-repeat,
     linear-gradient(180deg, rgba(255, 255, 255, 0.45), transparent 6rem),
     #fbf6ea;
   box-shadow:
@@ -733,33 +779,33 @@
 .id-card__name {
   margin: 0;
   padding-right: 5.2rem;
-  font: italic 500 clamp(2.2rem, 3.4vw, 2.9rem) / 1.02 var(--serif);
+  font: italic var(--fw-display) clamp(1.95rem, 3vw, 2.5rem) / 1.05 var(--font-display);
   overflow-wrap: anywhere;
 }
 
 .id-card__place {
   margin: 0.45rem 0 0;
   padding-right: 5.2rem;
-  font-size: 1.08rem;
-  color: rgba(28, 38, 51, 0.72);
+  font-size: var(--fs-body);
+  color: var(--ink-muted);
 }
 
 .id-card__bio {
   margin: 1.5rem 0 0;
   padding-top: 1.2rem;
   border-top: 1px solid var(--sheet-rule);
-  font-size: 1.12rem;
-  line-height: 1.55;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 .id-card .is-empty {
-  color: rgba(28, 38, 51, 0.5);
+  color: var(--ink-muted);
 }
 
 .id-card__bio.is-empty {
-  font-size: 1.02rem;
+  font-size: var(--fs-label);
   font-style: italic;
 }
 
@@ -775,15 +821,16 @@
 }
 
 .id-card__facts dt {
-  font-size: 0.95rem;
+  font-size: var(--fs-label);
   font-style: italic;
-  color: rgba(28, 38, 51, 0.62);
+  font-weight: var(--fw-label);
+  color: var(--ink-label);
 }
 
 .id-card__facts dd {
   margin: 0;
-  font-size: 1.04rem;
-  line-height: 1.45;
+  font-size: var(--fs-body);
+  line-height: var(--lh-tight);
   overflow-wrap: anywhere;
 }
 
@@ -795,20 +842,20 @@
   margin: 1.5rem 0 0;
   padding-top: 0.9rem;
   border-top: 1px dashed rgba(28, 38, 51, 0.3);
-  font-size: 1rem;
+  font-size: var(--fs-label);
 }
 
 .id-card__wall-label,
 .id-card__wall-private {
   font-style: italic;
-  color: rgba(28, 38, 51, 0.66);
+  color: var(--ink-muted);
 }
 
 .id-card__wall .room-link {
-  font-family: var(--serif);
+  font-family: var(--font-body);
   font-size: 1.08rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: var(--fw-ui);
+  letter-spacing: 0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -825,7 +872,7 @@
   align-items: center;
   gap: 0.65rem;
   margin: 0;
-  font: italic 500 1.45rem / 1.2 var(--serif);
+  font: italic var(--fw-display) 1.4rem / 1.2 var(--font-display);
 }
 
 .ledger-pal__mark {
@@ -842,13 +889,13 @@
 
 .ledger-pal__hint {
   margin: 0.45rem 0 0.7rem;
-  font-size: 1.02rem;
-  line-height: 1.5;
-  opacity: 0.84;
+  color: var(--ivory-text);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
 }
 
 .ledger-pal__link {
-  font-size: 1.1rem;
+  font-size: var(--fs-ui);
 }
 
 /* Koyu oda zemininde duran bağlantı: fildişi yazı, pirinç çizgi */
@@ -884,14 +931,16 @@
 
 .ledger-group__title {
   margin: 0;
-  font: italic 500 1.65rem / 1.1 var(--serif);
+  font: italic var(--fw-display) var(--fs-heading) / 1.15 var(--font-display);
+  text-wrap: balance;
 }
 
 .ledger-group__hint {
   margin: 0.6rem 0 0;
-  font-size: 0.98rem;
+  font-size: var(--fs-small);
   line-height: 1.5;
-  color: rgba(28, 38, 51, 0.72);
+  color: var(--ink-muted);
+  text-wrap: pretty;
 }
 
 .ledger-group__body {
@@ -947,7 +996,7 @@
   }
 
   .id-card__name {
-    font-size: 2.1rem;
+    font-size: 1.9rem;
   }
 
   .ledger-pal {
@@ -987,7 +1036,7 @@
 }
 
 .stamp-head .ink-room__title {
-  font-size: clamp(2.6rem, 4.6vw, 4.3rem);
+  font-size: clamp(2.4rem, 4.1vw, 3.6rem);
 }
 
 .stamp-howto {
@@ -999,10 +1048,11 @@
 
 .stamp-howto p {
   margin: 0;
-  font-size: 1.05rem;
+  color: var(--ivory-text);
+  font-size: var(--fs-body-dark);
   font-style: italic;
-  line-height: 1.5;
-  opacity: 0.82;
+  line-height: var(--lh-body);
+  text-wrap: pretty;
 }
 
 .stamp-howto p + p {
@@ -1013,6 +1063,15 @@
 .arrival-card {
   position: relative;
   padding: 1.3rem 2.2rem 2rem;
+}
+
+/* Uçak postasıyla gelmiş kart: üst kenarda ince şerit */
+.room-sheet.arrival-card {
+  padding-top: calc(1.3rem + 4px);
+  background:
+    var(--airmail) top / 100% 7px no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), transparent 5rem),
+    var(--sheet);
 }
 
 /* Altta duran ikinci kart: kâğıt yığını hissi, formu döndürmeden eğim verir */
@@ -1028,10 +1087,10 @@
 
 .arrival-card__imprint {
   margin: 0 0 0.9rem;
-  font-size: 0.95rem;
+  font-size: var(--fs-small);
   text-align: center;
   font-style: italic;
-  color: rgba(28, 38, 51, 0.55);
+  color: var(--ink-muted);
 }
 
 .arrival-card__form {
@@ -1086,8 +1145,8 @@
 .arrival-corner__mark text {
   fill: #1c2633;
   stroke: none;
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-weight: 600;
+  font-family: var(--font-type);
+  font-weight: 700;
 }
 
 /* Kod satırı: kartın en belirgin satırı, adres satırı gibi */
@@ -1100,11 +1159,10 @@
 .room-sheet .arrival-card__code input {
   padding: 0.15rem 0 0.3rem;
   border-bottom: 1.5px solid rgba(28, 38, 51, 0.6);
-  font-family: var(--serif);
-  font-size: 1.8rem;
-  font-weight: 600;
+  font-family: var(--font-type);
+  font-size: 1.6rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
-  font-variant-numeric: lining-nums;
 }
 
 /* Kod satırının altında boş adres satırları: kartın sağ yarısı */
@@ -1121,7 +1179,8 @@
 }
 
 .room-sheet .arrival-card__code input::placeholder {
-  color: rgba(28, 38, 51, 0.3);
+  color: rgba(28, 38, 51, 0.36);
+  font-weight: 400;
 }
 
 /* Not: çizgili yazı satırları, solda kırmızı kenar çizgisi */
@@ -1137,15 +1196,27 @@
   padding: 0 0 0 0.8rem;
   border: 0;
   border-left: 1px solid rgba(158, 43, 37, 0.4);
-  font-size: 1.12rem;
-  font-style: italic;
-  line-height: 2rem;
+  /* Teşekkür notu kartın arkasına elle yazılır */
+  font: 500 calc(var(--fs-input) * var(--hand-scale)) / 2rem var(--font-hand);
   background: repeating-linear-gradient(
       180deg,
       transparent 0 calc(2rem - 1px),
       rgba(28, 38, 51, 0.2) calc(2rem - 1px) 2rem
     )
     local;
+}
+
+/* Yönerge yazısı el yazısı değil: italik Caslon */
+.room-sheet .arrival-card__note textarea::placeholder {
+  font-family: var(--font-body);
+  font-size: var(--fs-input);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/* 140 harfi geçen not italik Caslon'a döner (src/lib/noteStyle.js) */
+.room-sheet .arrival-card__note textarea.is-long {
+  font: italic 400 var(--fs-input) / 2rem var(--font-body);
 }
 
 .room-sheet .arrival-card__note textarea:focus {
@@ -1161,8 +1232,8 @@
 }
 
 .arrival-card__photo .iris-hint {
-  font-size: 0.88rem;
-  line-height: 1.4;
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
 }
 
 .arrival-card__photo-row {
@@ -1176,7 +1247,7 @@
 .room-sheet .iris-field label.arrival-card__pick {
   min-height: 2.2rem;
   padding: 0 0.85rem;
-  font-size: 0.95rem;
+  font-size: 1.02rem;
 }
 
 /* Gizli dosya girdisi odaklandığında düğme görünümlü etiket halkayı taşır */
@@ -1227,14 +1298,16 @@
 
 .stamp-celebration__title {
   margin: 1.2rem 0 0;
-  font: italic 500 clamp(2rem, 3.4vw, 2.7rem) / 1.05 var(--serif);
+  font: italic var(--fw-display) var(--fs-title) / var(--lh-display) var(--font-display);
+  text-wrap: balance;
 }
 
 .stamp-celebration__body {
   max-width: 28rem;
   margin: 0;
-  font-size: 1.15rem;
-  line-height: 1.55;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
 }
 
 .stamp-celebration .iris-btn {
@@ -1243,7 +1316,7 @@
 
 .stamp-help {
   margin-top: 0.7rem;
-  font-size: 1rem;
+  font-size: var(--fs-label);
 }
 
 .stamp-help summary {
@@ -1292,11 +1365,12 @@
   }
 
   .stamp-head .ink-room__title {
-    font-size: 2.5rem;
+    font-size: 2.3rem;
   }
 
-  .arrival-card {
-    padding: 1.1rem 1.2rem 1.5rem;
+  .arrival-card,
+  .room-sheet.arrival-card {
+    padding: calc(1.1rem + 4px) 1.2rem 1.5rem;
   }
 
   .arrival-card::before {
@@ -1348,7 +1422,7 @@
   }
 
   .room-sheet .arrival-card__code input {
-    font-size: 1.6rem;
+    font-size: 1.4rem;
   }
 
   .arrival-card__note {
@@ -1389,7 +1463,7 @@
 
   .cards-head .ink-room__lead {
     margin-top: 0.8rem;
-    font-size: 1.05rem;
+    font-size: 1.12rem;
   }
 
   /* İki kâğıt yan yana durur, sığmayan kısım yatay kayar; sayfa taşmaz */
@@ -1425,7 +1499,7 @@
   }
 
   .cards-sums dt {
-    font-size: 0.95rem;
+    font-size: 0.98rem;
   }
 
   .cards-sums dd {
@@ -1453,7 +1527,11 @@
   }
 
   .cards-filter {
-    column-gap: 1.1rem;
+    column-gap: 0.95rem;
+  }
+
+  .cards-filter__btn {
+    font-size: 1rem;
   }
 
   .room-fields--2 {

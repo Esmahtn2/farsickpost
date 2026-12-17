@@ -1,0 +1,534 @@
+/* ---------- Yazı Masası: postane tezgâhı ----------
+   Solda başlık, sağda posta damgasının içinde zarf. Altında tek satırlık
+   makbuz şeridi (kenarı delikli, daktilo yazısı), onun altında yoldaki
+   kartların listesi. Renkler day.css'den: gök kâğıdı, lacivert, mühür kırmızısı. */
+
+.dk-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(2rem, 6vw, 5rem);
+  padding-top: 0.8rem;
+}
+
+.dk-title {
+  margin: 0;
+  font: var(--fw-hero) var(--fs-hero) / var(--lh-display) var(--font-display);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.dk-lead {
+  max-width: 28rem;
+  margin: 1.1rem 0 0;
+  color: var(--day-ink-soft);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
+}
+
+/* ---------- Sahne: damga ve zarf ---------- */
+
+.dk-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Damga halkası: kare bir alan; zarf tam ortasında, yazılar zarfın dışında kalır */
+.dk-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 34rem);
+  aspect-ratio: 1;
+}
+
+.dk-postmark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--day-ink);
+  opacity: 0.5;
+  transform: rotate(-8deg);
+  animation: dk-press 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  pointer-events: none;
+}
+
+.dk-postmark circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+.dk-postmark .is-thin {
+  stroke-width: 1.5;
+}
+
+.dk-postmark text {
+  fill: currentColor;
+  font: 700 27px / 1 var(--font-type);
+  letter-spacing: 0.22em;
+}
+
+/* Damga basılır: büyükten gelir, kâğıda oturur */
+@keyframes dk-press {
+  from {
+    opacity: 0;
+    transform: rotate(-16deg) scale(1.22);
+  }
+  60% {
+    opacity: 0.62;
+  }
+}
+
+.dk-envelope {
+  position: relative;
+  display: block;
+  width: 66%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transform: rotate(-2deg);
+  filter: drop-shadow(0 1.1rem 1rem rgba(27, 43, 69, 0.3));
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.35s ease;
+}
+
+.dk-envelope img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dk-envelope:hover:not(:disabled),
+.dk-envelope:focus-visible {
+  transform: translateY(-0.4rem) rotate(-1deg);
+  filter: drop-shadow(0 1.6rem 1.2rem rgba(27, 43, 69, 0.34));
+}
+
+.dk-envelope:disabled {
+  cursor: default;
+}
+
+.dk-envelope:disabled:not(.is-drawing) {
+  opacity: 0.6;
+}
+
+.dk-envelope.is-drawing {
+  animation: dk-open 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes dk-open {
+  from {
+    transform: rotate(-2deg) scale(1);
+  }
+  to {
+    transform: rotate(0.5deg) scale(1.025);
+  }
+}
+
+/* "Zarfa dokun": zarfın altına el yazısıyla */
+.dk-envelope__line {
+  margin: 0.4rem 0 0;
+  font: var(--fw-body) calc(1.3rem * var(--hand-scale, 1.35)) / 1.15 var(--font-hand);
+  color: var(--day-ink);
+  text-align: center;
+}
+
+.dk-envelope__error {
+  max-width: 26rem;
+  margin: 0.8rem 0 0;
+  color: var(--day-error);
+  font-size: var(--fs-body);
+  text-align: center;
+}
+
+.dk-print {
+  margin-top: 0.6rem;
+  color: var(--day-ink-soft);
+  font-size: var(--fs-small);
+  text-decoration: underline;
+  text-decoration-color: rgba(27, 43, 69, 0.32);
+  text-underline-offset: 0.25em;
+}
+
+.dk-print:hover {
+  color: var(--day-seal-sky);
+  text-decoration-color: currentColor;
+}
+
+/* Profil eksikken zarfın yerine duran not */
+.dk-note {
+  width: min(100%, 27rem);
+  padding: 1.7rem 1.8rem 1.8rem;
+  border: 1px solid var(--day-paper-edge);
+  background: var(--day-paper);
+  color: var(--day-paper-ink);
+  box-shadow: 0 1.2rem 1.6rem -1.2rem rgba(27, 43, 69, 0.45);
+  transform: rotate(-0.8deg);
+}
+
+.dk-note__title {
+  margin: 0 0 0.6rem;
+  font: italic var(--fw-display) var(--fs-heading) / 1.2 var(--font-display);
+}
+
+.dk-note p {
+  margin: 0 0 1.2rem;
+  color: var(--day-paper-ink-soft);
+}
+
+/* Seyahat modu */
+.dk-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.2rem;
+  margin: 0 0 1rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--day-line);
+  border-bottom: 1px solid var(--day-line);
+  color: var(--day-ink-soft);
+  font-size: var(--fs-body);
+}
+
+.dk-tag button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--day-seal-sky);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+/* ---------- Makbuz şeridi ---------- */
+
+.dk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.4rem 2rem;
+  margin-top: 1.2rem;
+}
+
+.dk-receipt {
+  display: flex;
+  flex: 1 1 36rem;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0.9rem 0.4rem;
+  /* Kopma çizgisi: üstte ve altta noktalı delik sırası */
+  border-block: 2px dotted rgba(27, 43, 69, 0.4);
+  background: var(--day-paper);
+  color: var(--day-paper-ink);
+  box-shadow: 0 0.9rem 1.2rem -1rem rgba(27, 43, 69, 0.4);
+}
+
+.dk-receipt > div {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.2rem 1.4rem;
+}
+
+.dk-receipt > div + div {
+  border-left: 1px dashed rgba(27, 43, 69, 0.3);
+}
+
+.dk-receipt dd {
+  order: 1;
+  margin: 0;
+  font: 700 1.7rem / 1.1 var(--font-type);
+  letter-spacing: 0.02em;
+}
+
+.dk-receipt dt {
+  order: 2;
+  color: var(--day-paper-ink-soft);
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
+}
+
+.dk-foot .stamp-next {
+  margin: 0;
+  filter: drop-shadow(0 0.1rem 0.1rem rgba(27, 43, 69, 0.25)) drop-shadow(0 0.7rem 0.6rem rgba(27, 43, 69, 0.16));
+}
+
+/* ---------- Yoldaki kartlar ---------- */
+
+.dk-road {
+  margin-top: 3.6rem;
+}
+
+.dk-road__title {
+  margin: 0 0 0.6rem;
+  font: var(--fw-display) var(--fs-title) / 1.15 var(--font-display);
+}
+
+.dk-road__empty {
+  max-width: 32rem;
+  margin: 0.6rem 0 0;
+  color: var(--day-ink-soft);
+}
+
+.dk-slips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--day-line);
+}
+
+.dk-slips li {
+  border-bottom: 1px solid var(--day-line);
+}
+
+.dk-slip {
+  display: grid;
+  grid-template-columns: 10.5rem minmax(0, 1fr) minmax(6rem, 16rem) 4.5rem;
+  align-items: center;
+  gap: 1.2rem;
+  width: 100%;
+  padding: 1rem 0.6rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.dk-slip:hover,
+.dk-slip.is-open {
+  background: var(--day-hover);
+}
+
+.dk-slip__code {
+  color: var(--day-seal-sky);
+  font: 700 var(--fs-type) / 1.2 var(--font-type);
+  letter-spacing: 0.02em;
+}
+
+.dk-slip__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dk-slip__peer {
+  font: italic var(--fw-display) 1.3rem / 1.2 var(--font-display);
+}
+
+.dk-slip__city {
+  color: var(--day-ink-soft);
+  font-size: var(--fs-small);
+}
+
+/* Yol: kesik çizgi; gidilen kısım koyu, kalan soluk; kartın yeri mühür noktası */
+.dk-track {
+  position: relative;
+  display: block;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--day-dash) 0 6px, transparent 6px 12px);
+}
+
+.dk-track span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--progress, 0) * 100%);
+  background: repeating-linear-gradient(90deg, var(--day-ink) 0 6px, transparent 6px 12px);
+}
+
+.dk-track span::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--day-paper);
+  border-radius: 50%;
+  background: var(--day-seal);
+  box-shadow: 0 0 0 1px rgba(27, 43, 69, 0.35);
+  transform: translateY(-50%);
+}
+
+.dk-slip__day {
+  color: var(--day-ink-soft);
+  font: var(--fs-type) / 1.2 var(--font-type);
+  text-align: right;
+}
+
+/* ---------- Açık zarf kâğıdı ---------- */
+
+.dk-sheet {
+  max-width: 54rem;
+  margin: 2.6rem 0 0;
+  padding: 2rem 2.2rem 2.2rem;
+  border: 1px solid var(--day-paper-edge);
+  background: var(--day-paper);
+  color: var(--day-paper-ink);
+  box-shadow: 0 1.6rem 2rem -1.4rem rgba(27, 43, 69, 0.5);
+  animation: dk-sheet-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.dk-road .dk-sheet {
+  margin-top: 1.4rem;
+}
+
+@keyframes dk-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+  }
+}
+
+.dk-sheet__title {
+  margin: 0 0 1.4rem;
+  font: italic var(--fw-display) var(--fs-title) / 1.15 var(--font-display);
+}
+
+.dk-sheet__body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6rem 2.6rem;
+}
+
+.dk-sheet__col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.dk-label {
+  display: block;
+  color: var(--ink-label);
+  font-size: var(--fs-label);
+  font-style: italic;
+  line-height: var(--lh-tight);
+}
+
+.dk-sheet__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1rem;
+  margin-top: 0.5rem;
+}
+
+.dk-code {
+  color: var(--day-seal);
+  font: 700 1.25rem / 1.2 var(--font-type);
+  letter-spacing: 0.03em;
+}
+
+.dk-address {
+  margin: 0.4rem 0 0;
+  font: var(--fs-type) / 1.55 var(--font-type);
+  font-style: normal;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dk-peer {
+  display: flex;
+  flex-direction: column;
+  margin: 0.3rem 0 0.4rem;
+}
+
+.dk-peer__name {
+  font: italic var(--fw-display) 1.5rem / 1.2 var(--font-display);
+}
+
+.dk-peer__place {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.dk-peer__bio,
+.dk-peer__tastes {
+  margin: 0.45rem 0 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
+}
+
+.dk-peer__tastes {
+  color: var(--ink-muted);
+}
+
+/* ---------- Dar ekran ---------- */
+
+@media (max-width: 979px) {
+  .dk-hero {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+  }
+
+  .dk-ring {
+    width: min(100%, 28rem);
+  }
+}
+
+@media (max-width: 719px) {
+  .dk-receipt > div {
+    flex: 1 1 45%;
+    padding: 0.5rem 0.8rem;
+  }
+
+  .dk-receipt > div:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .dk-slip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'code day'
+      'who who'
+      'track track';
+    gap: 0.35rem 1rem;
+  }
+
+  .dk-slip__code {
+    grid-area: code;
+  }
+
+  .dk-slip__who {
+    grid-area: who;
+  }
+
+  .dk-track {
+    grid-area: track;
+    margin-top: 0.4rem;
+  }
+
+  .dk-slip__day {
+    grid-area: day;
+  }
+
+  .dk-sheet {
+    padding: 1.4rem 1.2rem 1.6rem;
+  }
+
+  .dk-sheet__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-postmark,
+  .dk-envelope,
+  .dk-envelope.is-drawing,
+  .dk-sheet {
+    animation: none;
+    transition: none;
+  }
+}

@@ -8,9 +8,10 @@
 }
 
 .gallery-room {
-  --wall: #2d3f46;
-  --wall-deep: #23333a;
-  --wall-lit: #3d535b;
+  /* sıcak ceviz-aşı boyası duvar */
+  --wall: #36291c;
+  --wall-deep: #1f170f;
+  --wall-lit: #5a4329;
   --brass: #b9975b;
   --brass-pale: #d9c08a;
   --wood: #3a2a20;
@@ -23,13 +24,17 @@
   padding: 0 0 8.5rem;
   color: var(--paper, #f4efe6);
   background:
-    radial-gradient(70% 50% at 50% 38%, var(--wall-lit), transparent 75%),
-    linear-gradient(180deg, var(--wall) 0%, var(--wall-deep) 100%);
+    var(--room-vignette),
+    var(--liner) 0 0 / 22px 22px,
+    radial-gradient(70% 50% at 50% 38%, color-mix(in srgb, var(--wall-lit) 85%, transparent), transparent 75%),
+    linear-gradient(180deg, color-mix(in srgb, var(--wall) 88%, transparent) 0%, color-mix(in srgb, var(--wall-deep) 92%, transparent) 100%),
+    var(--page-photo) center top / cover no-repeat,
+    var(--wall-deep);
 }
 
 .gallery-room.has-wall-photo {
   background:
-    linear-gradient(180deg, rgba(45, 63, 70, 0.86), rgba(35, 51, 58, 0.94)),
+    linear-gradient(180deg, rgba(54, 41, 28, 0.86), rgba(31, 23, 15, 0.94)),
     var(--wall-photo) center top / cover no-repeat,
     var(--wall-deep);
 }
@@ -93,12 +98,12 @@
 
 .gallery-head__title {
   margin: 0;
-  font-family: var(--serif);
-  font-size: clamp(2.9rem, 5.6vw, 5rem);
+  font-family: var(--font-display);
+  font-size: var(--fs-hero);
   font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.012em;
-  line-height: 0.98;
+  font-weight: var(--fw-hero);
+  letter-spacing: -0.005em;
+  line-height: var(--lh-display);
   text-wrap: balance;
 }
 
@@ -106,9 +111,10 @@
   max-width: 26rem;
   margin: 0;
   padding-bottom: 0.4rem;
-  font-size: 1.15rem;
-  line-height: 1.55;
-  opacity: 0.82;
+  color: var(--ivory-text);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
 }
 
 /* ---------- Duvar: ortalanmış, kademeli salon asması ---------- */
@@ -224,17 +230,21 @@
 }
 
 .wall-caption__route {
-  font-size: 1.22rem;
+  font-size: 1.16rem;
   font-style: italic;
-  font-weight: 500;
+  font-weight: var(--fw-display);
   line-height: 1.25;
   text-wrap: balance;
 }
 
+/* Gün ve km: daktilo */
 .wall-caption__meta {
-  font-family: var(--verse-font, inherit);
-  font-size: 0.98rem;
-  opacity: 0.66;
+  font-family: var(--font-type);
+  font-size: var(--fs-type);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--ivory-muted);
 }
 
 /* ---------- Kart yüzleri: aynı 3:2 oran, kapsayıcıya göre ölçeklenir ---------- */
@@ -276,11 +286,21 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  font-family: var(--verse-font);
-  font-size: clamp(0.76rem, 4.3cqw, 1.2rem);
-  font-style: italic;
-  line-height: 1.42;
+  /* Kartın arkasına elle yazılmış teşekkür notu */
+  font-family: var(--font-hand);
+  font-size: clamp(1rem, 5.8cqw, 1.62rem);
+  font-weight: 500;
+  line-height: 1.18;
   overflow: hidden;
+}
+
+/* Uzun not: italik Caslon, kartın boyuna göre */
+.iris-app .wall-card-back__note.is-long {
+  font-family: var(--font-body);
+  font-size: clamp(0.76rem, 4.1cqw, 1.15rem);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.42;
 }
 
 .wall-card-back__note p {
@@ -361,13 +381,13 @@
 
 .wall-postmark__ring {
   fill: var(--ink);
-  font: 600 9.5px/1 var(--serif);
+  font: 600 9.5px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: 0.14em;
 }
 
 .wall-postmark__city {
   fill: var(--ink);
-  font: 600 9px/1 var(--serif);
+  font: 600 9px/1 'Cormorant Garamond', Georgia, serif;
   letter-spacing: 0.08em;
 }
 
@@ -443,7 +463,7 @@
 .wall-empty__text {
   max-width: 24rem;
   margin: 1.2rem 0 0;
-  font: italic 500 clamp(1.5rem, 3vw, 1.95rem) / 1.2 var(--serif);
+  font: italic var(--fw-display) clamp(1.45rem, 2.8vw, 1.8rem) / 1.2 var(--font-display);
   text-wrap: balance;
 }
 
@@ -454,8 +474,7 @@
   border-bottom: 1px solid var(--brass-pale);
   background: transparent;
   color: inherit;
-  font: 500 1.2rem/1.3 var(--serif);
-  font-style: italic;
+  font: var(--fw-ui) var(--fs-ui) / 1.3 var(--font-body);
   cursor: pointer;
 }
 
@@ -472,7 +491,7 @@
   display: grid;
   place-items: center;
   padding: clamp(1rem, 3vw, 2.5rem);
-  background: rgba(16, 24, 30, 0.8);
+  background: rgba(20, 14, 9, 0.82);
 }
 
 .wall-dialog {
@@ -502,7 +521,7 @@
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 400 1.02rem/1.2 var(--verse-font);
+  font: var(--fw-ui) 1.06rem / 1.2 var(--font-body);
   text-decoration: underline;
   text-decoration-color: rgba(158, 43, 37, 0.55);
   text-decoration-thickness: 1px;
@@ -550,24 +569,27 @@
 
 .wall-dialog__route {
   margin: 0;
-  font: italic 500 clamp(1.8rem, 3vw, 2.4rem) / 1.1 var(--serif);
+  font: italic var(--fw-display) var(--fs-title) / 1.1 var(--font-display);
   text-wrap: balance;
 }
 
 .wall-dialog__journey {
   margin: -0.3rem 0 0;
-  font-size: 1.05rem;
-  opacity: 0.72;
+  font-family: var(--font-type);
+  font-size: var(--fs-type);
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
 }
 
+/* Teşekkür notu: el yazısı (uzunsa .is-long italik Caslon'a döner) */
 .wall-dialog__note {
   margin: 0.4rem 0;
   padding: 0 0 0 1rem;
   border-left: 2px solid var(--brick);
-  font-family: var(--verse-font);
-  font-size: 1.1rem;
-  font-style: italic;
-  line-height: 1.55;
+  font-family: var(--font-hand);
+  font-size: calc(var(--fs-body) * var(--hand-scale));
+  font-weight: 500;
+  line-height: 1.25;
 }
 
 .wall-dialog__people {
@@ -579,14 +601,15 @@
 }
 
 .wall-dialog__people dt {
-  font-size: 0.92rem;
+  font-size: var(--fs-label);
   font-style: italic;
-  opacity: 0.6;
+  font-weight: var(--fw-label);
+  color: var(--ink-label);
 }
 
 .wall-dialog__people dd {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: var(--fs-body);
 }
 
 .wall-dialog__link {
@@ -608,10 +631,10 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: var(--fs-small);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  opacity: 0.6;
+  color: var(--ink-muted);
   cursor: pointer;
 }
 
@@ -634,7 +657,7 @@
   border-radius: 0;
   background: var(--paper-card, #fff);
   color: var(--ink);
-  font: 400 0.95rem/1.35 var(--verse-font);
+  font: var(--fw-body) 1.02rem / 1.35 var(--font-body);
 }
 
 .wall-report-actions {

@@ -3,6 +3,7 @@ import PenpalSettings from '../components/PenpalSettings.jsx';
 import { appCopy } from '../content/appCopy.js';
 import { countryOptions, normalizeCountry } from '../content/countries.js';
 import { apiRequest } from '../lib/api.js';
+import { noteClass } from '../lib/noteStyle.js';
 import '../styles/room.css';
 import '../styles/penpals.css';
 
@@ -154,7 +155,7 @@ export default function PenpalsPage({ lang, onUserUpdated, onNavigate }) {
 
   if (failed) {
     return (
-      <section className="ink-room">
+      <section className="ink-room ink-room--penpals">
         <div className="ink-room__inner">
           <h1 className="ink-room__title">{t.title}</h1>
           <p className="ink-room__lead">{t.loadError}</p>
@@ -240,7 +241,7 @@ export default function PenpalsPage({ lang, onUserUpdated, onNavigate }) {
   ) : null;
 
   return (
-    <section className="ink-room">
+    <section className="ink-room ink-room--penpals">
       <div className="ink-room__inner">
         <header className="pal-head">
           <div>
@@ -297,7 +298,7 @@ export default function PenpalsPage({ lang, onUserUpdated, onNavigate }) {
                   <li key={key}>
                     <article className="pal-letter">
                       <div className="pal-letter__note">
-                        <blockquote className="pal-note">{item.note}</blockquote>
+                        <blockquote className={noteClass('pal-note', item.note)}>{item.note}</blockquote>
                         <p className="pal-letter__meta">{t.daysLeft(item.daysLeft)}</p>
                       </div>
                       <div className="pal-letter__side">
