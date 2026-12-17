@@ -9,9 +9,17 @@ const LEAF_COLORS = ['#c98a45', '#b5533c', '#d9b25a'];
 function makeParticle(kind, w, h, scatter) {
   const p = { kind, x: rand(0, w), y: scatter ? rand(0, h) : -20, phase: rand(0, Math.PI * 2), rot: rand(0, Math.PI * 2) };
   switch (kind) {
-    case 'snow':
-      Object.assign(p, { r: rand(1.2, 3.2), vy: rand(14, 34), sway: rand(10, 28), speed: rand(0.4, 0.9) });
+    case 'snow': {
+      const depth = Math.floor(rand(0, 3)); // 0 uzak, 1 orta, 2 yakın
+      Object.assign(p, {
+        depth,
+        r: [1.5, 2.8, 4.6][depth],
+        vy: [16, 30, 52][depth] * rand(0.85, 1.15),
+        sway: rand(10, 28) * (0.6 + depth * 0.4),
+        speed: rand(0.4, 0.9),
+      });
       break;
+    }
     case 'petal':
       Object.assign(p, { r: rand(3, 5.5), vy: rand(16, 30), sway: rand(24, 50), speed: rand(0.4, 0.8), spin: rand(-1, 1) });
       break;
@@ -40,24 +48,81 @@ function buildParticles(theme, season, w, h) {
     for (let i = 0; i < stars; i++) list.push(makeParticle('star', w, h, true));
     if (season === 'summer') for (let i = 0; i < 14; i++) list.push(makeParticle('firefly', w, h, true));
   } else {
-    const count = Math.round(Math.min(70, Math.max(28, area / 22000)));
+    const count = Math.round(Math.min(130, Math.max(55, area / 12000)));
     const kind = DAY_KIND[season] || 'snow';
     for (let i = 0; i < count; i++) list.push(makeParticle(kind, w, h, true));
   }
   return list;
 }
 
+/* Gündüz bulutları: bir kez ayrı bir tuvale çizilir, sonra yalnız kaydırılır. */
+const CLOUD_TONE = {
+  winter: '238, 244, 252',
+  spring: '255, 240, 246',
+  summer: '255, 246, 230',
+  autumn: '255, 241, 224',
+};
+
+function makeCloud(w, h, scatter, tone) {
+  const scale = rand(0.8, 1.7);
+  const n = Math.round(rand(5, 8));
+  const puffs = [];
+  for (let i = 0; i < n; i++) {
+    puffs.push({ dx: (i - n / 2) * rand(34, 52) * scale, dy: rand(-14, 14) * scale, r: rand(46, 88) * scale });
+  }
+  const minX = Math.min(...puffs.map((q) => q.dx - q.r));
+  const maxX = Math.max(...puffs.map((q) => q.dx + q.r));
+  const minY = Math.min(...puffs.map((q) => q.dy - q.r));
+  const maxY = Math.max(...puffs.map((q) => q.dy + q.r));
+  const img = document.createElement('canvas');
+  img.width = Math.ceil(maxX - minX);
+  img.height = Math.ceil(maxY - minY);
+  const g = img.getContext('2d');
+  for (const q of puffs) {
+    const cx = q.dx - minX;
+    const cy = q.dy - minY;
+    const grad = g.createRadialGradient(cx, cy, 0, cx, cy, q.r);
+    grad.addColorStop(0, `rgba(${tone}, 0.9)`);
+    grad.addColorStop(1, `rgba(${tone}, 0)`);
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(cx, cy, q.r, 0, Math.PI * 2);
+    g.fill();
+  }
+  return {
+    img,
+    ox: minX,
+    oy: minY,
+    width: img.width,
+    x: scatter ? rand(-img.width * 0.5, w) : -img.width - minX,
+    y: rand(h * 0.03, h * 0.52),
+    vx: rand(5, 12),
+    alpha: rand(0.65, 0.95),
+  };
+}
+
+function buildClouds(w, h, season) {
+  const tone = CLOUD_TONE[season] || CLOUD_TONE.winter;
+  const count = w < 700 ? 4 : 7;
+  return Array.from({ length: count }, () => makeCloud(w, h, true, tone));
+}
+
+function stepCloud(c, dt, w) {
+  c.x += c.vx * dt;
+  if (c.x + c.ox > w + 40) c.x = -c.width - c.ox - rand(0, 260);
+}
+
 /** Ortadaki okunacak sütunda parçacıklar silikleşir, kenarlarda belirginleşir. */
 function edgeFade(x, w) {
   const d = (x / w - 0.5) / 0.24;
-  return 0.3 + 0.7 * (1 - Math.exp(-d * d));
+  return 0.42 + 0.58 * (1 - Math.exp(-d * d));
 }
 
 function drawParticle(ctx, p, t, w, dayTone) {
   const fade = edgeFade(p.x, w);
   switch (p.kind) {
     case 'snow':
-      ctx.globalAlpha = 0.92 * fade;
+      ctx.globalAlpha = [0.55, 0.8, 0.97][p.depth] * fade;
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = 'rgba(110, 140, 185, 0.55)';
       ctx.lineWidth = 0.8;
@@ -127,12 +192,15 @@ function step(p, dt, t, w, h) {
   switch (p.kind) {
     case 'snow':
     case 'petal':
-    case 'leaf':
+    case 'leaf': {
+      // yavaş esen rüzgâr: yakındaki taneler daha çok savrulur
+      const gust = Math.sin(t * 0.18) * 16 + Math.sin(t * 0.07 + 1.3) * 10;
       p.y += p.vy * dt;
-      p.x += Math.sin(t * p.speed + p.phase) * p.sway * dt;
+      p.x += (Math.sin(t * p.speed + p.phase) * p.sway + gust * (0.5 + (p.depth ?? 1) * 0.5)) * dt;
       if (p.spin) p.rot += p.spin * dt;
       if (p.y > h + 20) Object.assign(p, makeParticle(p.kind, w, h, false));
       break;
+    }
     case 'mote':
       p.y += p.vy * dt;
       p.x += Math.sin(t * p.speed + p.phase) * p.sway * dt;
@@ -169,6 +237,7 @@ export default function AmbientSky({ theme, season }) {
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dayTone = season === 'summer' ? '#d9a94a' : '#ffffff';
     let particles = [];
+    let clouds = [];
     let w = 0;
     let h = 0;
     let raf = 0;
@@ -187,10 +256,16 @@ export default function AmbientSky({ theme, season }) {
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       particles = buildParticles(theme, season, w, h);
+      clouds = theme === 'day' ? buildClouds(w, h, season) : [];
     };
 
     const render = (t) => {
       ctx.clearRect(0, 0, w, h);
+      for (const c of clouds) {
+        ctx.globalAlpha = c.alpha;
+        ctx.drawImage(c.img, c.x + c.ox, c.y + c.oy);
+      }
+      ctx.globalAlpha = 1;
       for (const p of particles) drawParticle(ctx, p, t, w, dayTone);
       if (shooting) {
         const k = (t * 1000 - shooting.start) / 900;
@@ -224,6 +299,7 @@ export default function AmbientSky({ theme, season }) {
       const dt = Math.min(0.05, (ts - last) / 1000 || 0.016);
       last = ts;
       const t = ts / 1000;
+      for (const c of clouds) stepCloud(c, dt, w);
       for (const p of particles) step(p, dt, t, w, h);
       if (theme === 'night' && !shooting) {
         nextShot -= dt * 1000;
@@ -240,11 +316,9 @@ export default function AmbientSky({ theme, season }) {
     observer?.observe(host);
 
     if (reduce) {
-      // Hareket yok: gece yalnız sabit yıldızlar, gündüz hiçbir şey çizilmez.
-      if (theme === 'night') {
-        particles = particles.filter((p) => p.kind === 'star');
-        render(0);
-      }
+      // Hareket yok: gece yalnız sabit yıldızlar, gündüz yalnız sabit bulutlar.
+      particles = theme === 'night' ? particles.filter((p) => p.kind === 'star') : [];
+      render(0);
     } else {
       raf = requestAnimationFrame(frame);
     }

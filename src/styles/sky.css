@@ -6,23 +6,33 @@
 .iris-app {
   --sky-base: #e8edf1;
   --sky-horizon: #efdfe1;
+  --sky-top: #c9d9ec;
 }
 
 .iris-app[data-season='winter'] {
   --sky-horizon: #e0e9f4;
+  --sky-top: #bccfe8;
+  --sky-glow: rgba(206, 224, 250, 0.9);
 }
 .iris-app[data-season='spring'] {
   --sky-horizon: #efe0e8;
+  --sky-top: #cdd3ea;
+  --sky-glow: rgba(255, 220, 232, 0.85);
 }
 .iris-app[data-season='summer'] {
   --sky-horizon: #f4e4d2;
+  --sky-top: #c3d6ee;
+  --sky-glow: rgba(255, 210, 140, 0.8);
 }
 .iris-app[data-season='autumn'] {
   --sky-horizon: #f0e1cb;
+  --sky-top: #cdd6e6;
+  --sky-glow: rgba(240, 180, 116, 0.75);
 }
 
 .iris-app[data-theme='night'] {
   --sky-base: #0d1422;
+  --sky-top: var(--sky-horizon);
 }
 .iris-app[data-theme='night'][data-season='winter'] {
   --sky-horizon: #1a2b4c;
@@ -43,13 +53,44 @@
   inset: 0;
   display: none;
   background:
-    linear-gradient(180deg, var(--sky-horizon) 0, var(--sky-base) 70vh),
+    linear-gradient(180deg, var(--sky-top) 0, var(--sky-horizon) 38vh, var(--sky-base) 78vh),
     var(--sky-base);
   pointer-events: none;
 }
 
 .iris-app:has(.day-room, .ink-room) .iris-sky {
   display: block;
+}
+
+/* Gündüz: köşeden süzülen ışık, yavaşça nefes alır */
+.iris-sky::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(64vmax 46vmax at 84% -8%, var(--sky-glow, rgba(206, 224, 250, 0.9)), transparent 70%);
+  transform-origin: 84% 0;
+  animation: sky-breathe 16s ease-in-out infinite alternate;
+}
+
+.iris-app[data-theme='night'] .iris-sky::before {
+  display: none;
+}
+
+@keyframes sky-breathe {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-sky::before {
+    animation: none;
+  }
 }
 
 .iris-sky__canvas {

@@ -105,7 +105,7 @@
 
 .iris-app {
   --font-title: 'Instrument Serif', 'Libre Caslon Text', 'Iowan Old Style', Georgia, serif;
-  --fs-hero: clamp(3.1rem, 7.2vw, 6.2rem);
+  --fs-hero: clamp(3.3rem, 7.8vw, 7rem);
   --lh-display: 0.98;
 }
 
@@ -122,4 +122,79 @@
 .iris-app .gl-title {
   font-size: clamp(3.4rem, 10vw, 9rem);
   line-height: 0.92;
+}
+
+/* ---------- Gazete küpürü ----------
+   Sayfa başlıklarının altındaki açıklama paragrafları, bir gazeteden kesilmiş
+   kâğıt parçası gibi durur: yırtık kenar, hafif eğiklik, bant. Kâğıt ::before
+   ile çizilir ki gölge yırtık kenarı izlesin; yazı rengi sabit lacivert olduğu
+   için gece temasında da okunur. */
+
+.iris-app :is(.dk-lead, .gl-lead, .ink-room__lead) {
+  --clip-rot: -0.9deg;
+  --tape-rot: -3deg;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  box-sizing: border-box;
+  max-width: 30rem;
+  margin: 1.6rem 0 0;
+  padding: 1.55rem 1.6rem 1.4rem;
+  color: var(--day-paper-ink);
+  font-family: var(--font-body);
+  font-size: 1.04rem;
+  line-height: 1.58;
+  transform: rotate(var(--clip-rot));
+  filter: drop-shadow(0 0.15rem 0.1rem rgba(27, 43, 69, 0.18))
+    drop-shadow(0 1.1rem 1.1rem rgba(27, 43, 69, 0.16));
+}
+
+.iris-app .gl-lead {
+  --clip-rot: 0.8deg;
+  --tape-rot: 2.5deg;
+}
+
+.iris-app .ink-room__lead {
+  --clip-rot: -0.6deg;
+  --tape-rot: -2deg;
+}
+
+.iris-app :is(.dk-lead, .gl-lead, .ink-room__lead)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(rgba(27, 43, 69, 0.32), rgba(27, 43, 69, 0.32)) 1.6rem 0.8rem / calc(100% - 3.2rem) 1px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .15 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(172deg, #f7efdb 0%, #eee1c4 100%);
+  clip-path: polygon(
+    0 3px, 4% 0, 9% 2px, 15% 0, 22% 3px, 30% 1px, 38% 3px, 46% 0, 55% 2px, 63% 0, 71% 3px, 80% 1px, 88% 3px, 95% 0, 100% 2px,
+    100% calc(100% - 2px), 94% 100%, 86% calc(100% - 3px), 77% 100%, 69% calc(100% - 2px), 60% calc(100% - 4px),
+    51% 100%, 42% calc(100% - 3px), 33% 100%, 24% calc(100% - 3px), 14% 100%, 7% calc(100% - 3px), 0 calc(100% - 1px)
+  );
+}
+
+.iris-app :is(.dk-lead, .gl-lead, .ink-room__lead)::after {
+  content: '';
+  position: absolute;
+  top: -0.7rem;
+  left: 50%;
+  width: 5.2rem;
+  height: 1.5rem;
+  margin-left: -2.6rem;
+  background: linear-gradient(180deg, rgba(232, 213, 150, 0.8), rgba(222, 200, 130, 0.72));
+  transform: rotate(var(--tape-rot));
+  clip-path: polygon(0 8%, 4% 0, 8% 10%, 12% 0, 100% 0, 96% 25%, 100% 50%, 96% 75%, 100% 100%, 12% 100%, 8% 90%, 4% 100%, 0 92%, 3% 50%);
+}
+
+@media (max-width: 640px) {
+  .iris-app :is(.dk-lead, .gl-lead, .ink-room__lead) {
+    --clip-rot: -0.4deg;
+    padding: 1.4rem 1.2rem 1.2rem;
+    font-size: 1rem;
+  }
+  .iris-app .gl-lead {
+    --clip-rot: 0.4deg;
+  }
 }
