@@ -8,7 +8,7 @@ import { createFrameSequence, createWorldFilm } from './frameSequence.js';
 import StoryOrnaments, { routeSlope, routeY } from './StoryOrnaments.jsx';
 import { createScrollVideo } from './scrollVideo.js';
 import { MOBILE_QUERY, REDUCED_MOTION_QUERY } from '../content/paintings.js';
-import { ASSETS, FILMS, L, MOBILE_FOCUS, STORY_STOPS, T, VIDEOS, VIDEOS_MOBILE, VIDEO_MOBILE_SIZE } from '../content/story.js';
+import { ASSETS, FILMS, L, MOBILE_FOCUS, OPENING_STILL, OPENING_STILL_M, STORY_STOPS, T, VIDEOS, VIDEOS_MOBILE, VIDEO_MOBILE_SIZE } from '../content/story.js';
 import '../styles/story.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -20,12 +20,13 @@ const ease = (t) => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /** Masaüstü videoda açılış -> Iris kesmesinin düştüğü konum (ekran); kurdele penceresinin ortası. */
-const RIBBON_CUT = 4.64;
+const RIBBON_CUT = 5.51; // ribbon1 ortası (5.52) ile telefon kare dizisindeki birleşim arasındaki fark; telefonu etkilemez
 const RIBBON_COLORS =['#e8505b', '#f2894a', '#f6c453', '#7cc47a', '#4fb3c9', '#4f7bd0', '#9a6ad0'];
 
-/** Başlığı kelime ve harflere böler; harfler kaydırınca farklı yönlere savrulur (--dx, --dy, --r). */
+/** Başlığı kelime ve harflere böler. Kaydırınca harfler sondan başa doğru sırayla sağa, pelerinin yönüne savrulup söner (--k sıra, --dx, --dy, --r). */
 function titleWords(text) {
   let n = 0;
+  const total = Math.max(1, text.replace(/ /g, '').length - 1);
   return text.split(' ').map((word, wi, all) => (
     <span key={wi} aria-hidden="true">
       <span className="w">
@@ -40,7 +41,7 @@ function titleWords(text) {
           <span
             className="ch"
             key={k}
-            style={{ '--dx': ((r1 - 0.5) * 260).toFixed(0), '--dy': (-80 - r2 * 220).toFixed(0), '--r': ((r2 - 0.5) * 70).toFixed(0) }}
+            style={{ '--k': Math.min(1, k / total).toFixed(3), '--dx': (70 + r1 * 240).toFixed(0), '--dy': (-3 - r2 * 20).toFixed(0), '--r': ((r2 - 0.5) * 26).toFixed(0) }}
           >
             {ch}
           </span>
@@ -162,9 +163,13 @@ function StoryPinned({ verses, ui, lang }) {
     const el = {
       stage: q('.story__stage'),
       title: q('.story__title'),
+      brand: q('.story__brand'),
+      rails: q('.story__rails'),
+      lede: q('.story__lede'),
       worldWrap: q('.s-world'),
       worldStill: q('.s-world .film__still'),
       worldCanvas: q('.s-world canvas'),
+      openM: q('.s-world .film__open'),
       ellerWrap: q('.s-eller'),
       ellerStill: q('.s-eller .film__still'),
       ellerCanvas: q('.s-eller canvas'),
@@ -355,9 +360,20 @@ function StoryPinned({ verses, ui, lang }) {
 
       // Başlık
       const titleOut = seg(p, ...T.title);
-      el.title.style.opacity = String(1 - ease(titleOut));
-      el.title.style.transform = `translateY(${-titleOut * 36}px)`;
       setVis(el.title, titleOut < 1);
+      if (el.openM) {
+        const om = seg(p, 0.3, 1.1);
+        el.openM.style.opacity = String(1 - ease(om));
+        el.openM.style.transform = `scale(${(1 + 0.1 * om).toFixed(4)})`;
+        setVis(el.openM, om < 1);
+      }
+      // Marka imzası, ray çizgileri, alt başlık ve düğme başlıkla birlikte söner.
+      const heroFade = seg(p, T.title[0], T.title[0] + (T.title[1] - T.title[0]) * 0.7);
+      for (const h of [el.brand, el.rails, el.lede]) {
+        if (!h) continue;
+        h.style.opacity = String(1 - ease(heroFade));
+        setVis(h, heroFade < 1);
+      }
       el.title.style.setProperty('--tt', ease(titleOut).toFixed(3));
 
       // Bölüm yazısı: bölümün başında dev, ince çizgili bir başlık belirip siliniyor
@@ -638,8 +654,13 @@ function StoryPinned({ verses, ui, lang }) {
       <span className="story__anchor" id="join" aria-hidden="true" />
       <div className="story__stage">
         <div className="shot s-world">
-          <img className="film__still" src={`${FILMS.world.small}/000.webp`} alt="" decoding="async" />
+          <picture>
+            {/* Telefonda dünya filmi kare dizisinden oynar: ilk kare onunki, açılış görseli yalnızca masaüstünde. */}
+            <source media="(max-width: 700px)" srcSet={`${FILMS.world.small}/000.webp`} />
+            <img className="film__still" src={OPENING_STILL} alt="" decoding="async" />
+          </picture>
           <canvas />
+          <img className="film__open" src={OPENING_STILL_M} alt="" decoding="async" />
         </div>
 
         <div className="shot s-eller">
@@ -663,9 +684,29 @@ function StoryPinned({ verses, ui, lang }) {
         <GrainOverlay />
         <StoryOrnaments />
 
-        <h1 className="story__title" aria-label={heroLine}>
-          {titleWords(heroLine)}
-        </h1>
+        <div className="story__rails" aria-hidden="true">
+          <i className="rail rail--v1" />
+          <i className="rail rail--v2" />
+          <i className="rail rail--h1" />
+          <i className="rail rail--h2" />
+          <span className="rail__scale">
+            {RIBBON_COLORS.map((c) => <i key={c} style={{ background: c }} />)}
+          </span>
+          <span className="rail__star" />
+        </div>
+        <div className="story__hero">
+          <h1 className="story__title" aria-label={heroLine}>
+            {titleWords(heroLine)}
+          </h1>
+          <div className="story__lede">
+            <p className="story__sub">{ui.heroSub}</p>
+            <a className="story__cta" href="#join">
+              <span>{ui.heroCta}</span>
+              <i aria-hidden="true">→</i>
+            </a>
+          </div>
+        </div>
+        <p className="story__brand" aria-hidden="true">Sent by Iris</p>
 
         <p className="story__chapter" aria-hidden="true">
           <span className="story__chapter-n" />

@@ -11,6 +11,11 @@ export const L = 33; // toplam kaydırma uzunluğu (ekran)
 
 const A = '/assets/v2';
 
+// Açılış: yolcu sabit perdenin önünde durur, dönüp pelerinini kameraya savurur. Masaüstünde videonun ilk karesi; telefonda kullanılmaz.
+export const OPENING_STILL = `${A}/acilis-pelerin.jpg`;
+// Telefon açılışı: aynı resmin dikey tuvali (yolcu ve perde kırpılıp üst kısım uzatıldı). Dikey klip üretilene kadar kaydırmayla solup zarf karelerine açılır.
+export const OPENING_STILL_M = `${A}/acilis-pelerin-m.jpg`;
+
 export const ASSETS = {
   kolos: { src: `${A}/kolos.jpg`, big: `${A}/kolos-4k.jpg`, w: 3200, h: 1800 },
   plan: { src: `${A}/inis.jpg`, w: 1080, h: 1920 }, // yalnızca azaltılmış hareket sayfasında
@@ -40,15 +45,21 @@ export const FILMS = {
 export const VIDEOS = {
   world: [
     // Açılış: temiz zarf sahnesi mühüre yaklaşır (Iris yok).
-    { src: `${A}/video/dunya-1c-zarf-muhur.mp4`, dur: 8.04 },
-    // Iris'in havada durduğu kısım (2b'nin bozuk kurdele bölümü kesilir). Aradaki kesmeyi kurdele ve parlama gizler.
-    { src: `${A}/video/dunya-2b-iris-yavas.mp4`, dur: 4.03, from: 6.0 },
+    // Yolcunun pelerini ekranı kaplar, çekilince zarf görünür (perde arkada sabit kalır). Son kare, 1c'nin ilk karesidir.
+    // Toplam film süresi 31,86 sn; T.world bu süreyi 21 ekrana yayar. Klip eklenir ya da kısaltılırsa T.verse*, T.ribbon1 ve STORY_STOPS yeniden hizalanmalı.
+    { src: `${A}/video/acilis-pelerin-zarf.mp4`, dur: 3.6 },
+    { src: `${A}/video/dunya-1c-zarf-muhur.mp4`, dur: 4.47, soft: true },
+    // Iris ve mektup tek klip: Iris mektubu bırakır, mektup denizden kumsala iner, yolcu yakalar (2b kaldırıldı,
+    // aradaki birleşim kesik gibi duruyordu). Başlangıç kurdele ve parlamayla örtülü.
     { src: `${A}/video/dunya-3d-mektup-iner.mp4`, dur: 10.03 },
+    // 3d'nin son karesi ile 4b'nin 4,1. saniyesi aynı kumsal sahnesi: yolcu yürümeye devam eder, ova sahnenin içinde açılır (soft: bulanıklık yok).
     // 4b'nin ilk 4,1 saniyesinde Iris hâlâ kumda duruyor; Iris yalnızca ilk sahnede olsun diye kesilir.
-    // fade: bu birleşimde yolcunun duruşu değişiyor; geçiş daha uzun (yarım genişlik, saniye)
-    // ve "içinden geçme" (yaklaşma + bulanıklık + ışık) çift görüntüyü örter.
-    { src: `${A}/video/dunya-4-topraklar.mp4`, dur: 5.93, from: 4.1, fade: 0.6 },
-    { src: `${A}/video/dunya-5b-atli-yakin.mp4`, dur: 10.03 },
+    { src: `${A}/video/dunya-4-topraklar.mp4`, dur: 5.93, from: 4.1, fade: 0.25, soft: true },
+    // Atlı (1080p sürüm). Klibin 0,7 sn'si yolcunun kaldığı manzaradır (soft); atlı sağdan gelip sola doğru geçer.
+    // Klipte at 4,0 ile 4,9 sn arasında dönüp sağa gider; o kısım atlanır, atlı hep aynı yöne (sola) gider.
+    { src: `${A}/video/dunya-5b-atli-1080.mp4`, dur: 3.3, from: 0.7, fade: 0.35, soft: true },
+    // Atlı sol kenarda uzaklaşır, yazan kadın görünür.
+    { src: `${A}/video/dunya-5b-atli-1080.mp4`, dur: 4.53, from: 5.5, fade: 0.5 },
   ],
   perde: [{ src: `${A}/video/perde.mp4`, dur: 8.04 }],
 };
@@ -62,13 +73,13 @@ export const VIDEO_MOBILE_SIZE = { w: 1080, h: 1920 };
 export const T = {
   title: [0.35, 1.0], // başlık söner
   world: [0.2, 21.2], // dünya filmi: kare 0 -> son kare
-  verse0: [4.9, 6.1, 7.6], // [yazılmaya başla, yazıldı, sol]
+  verse0: [5.4, 6.4, 7.8], // [yazılmaya başla, yazıldı, sol]
   verse1: [8.0, 9.6, 11.2],
   verse2: [12.5, 13.8, 15.2],
   verse3a: [16.0, 17.5, 19.4], // "Dağları aştı zarflar..."
   verse3b: [17.8, 18.8, 19.6], // "...birbirine değdiler"
   hands: [20.6, 21.4], // Eller filmi ortadan yumuşak bir daireyle açılır, dünya yaklaşıp bulanıklaşır
-  ribbon1: [4.15, 5.15], // açılış ile Iris arasındaki kesmeyi gizleyen kurdele ve parlama
+  ribbon1: [5.02, 6.02], // açılış ile Iris arasındaki kesmeyi gizleyen kurdele ve parlama
   handsFilm: [21.4, 24.2], // el filmi kareleri
   today: [24.2, 26.2], // Bugün: soğuk, hızlı
   verse4: [24.6, 25.7, 26.4],
@@ -82,7 +93,7 @@ export const T = {
 // Akış çubuğunun durakları: L'ye bölünerek bölümün yüzdesine çevrilir.
 export const STORY_STOPS = [
   { id: 'sky', numeral: 'I', selector: '.story', startAt: 0, targetAt: 0 },
-  { id: 'descent', numeral: 'II', selector: '.story', startAt: 4.8 / L, targetAt: 7.4 / L },
+  { id: 'descent', numeral: 'II', selector: '.story', startAt: 5.3 / L, targetAt: 7.6 / L },
   { id: 'earth', numeral: 'III', selector: '.story', startAt: 12.5 / L, targetAt: 14.0 / L },
   { id: 'road', numeral: 'IV', selector: '.story', startAt: 15.7 / L, targetAt: 17.8 / L },
   { id: 'invitation', numeral: 'V', selector: '.story', startAt: 26.2 / L, targetAt: 29.5 / L },

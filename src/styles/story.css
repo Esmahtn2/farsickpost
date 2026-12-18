@@ -40,9 +40,13 @@
   max-width: none;
 }
 
+.shot picture {
+  display: contents;
+}
+
 .film__still {
-  /* kareler yüklenene kadar duran tablo */
-  visibility: visible;
+  /* kareler yüklenene kadar duran tablo; kendi sahnesi gizliyken görünmez (yoksa sıradaki sahnelerin görselleri açılışta üstte kalır) */
+  visibility: inherit;
 }
 
 .shot canvas {
@@ -168,15 +172,15 @@
 .story__title {
   position: absolute;
   z-index: 3;
-  bottom: 9vh;
+  top: 27vh;
   left: 6vw;
-  max-width: min(40rem, 50vw);
+  max-width: min(46rem, 50vw);
   margin: 0;
   color: #fff6e2;
   font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
-  font-size: clamp(2.6rem, 5.4vw, 5.8rem);
+  font-size: clamp(2.6rem, 6.4vw, 7rem);
   font-weight: 400;
-  line-height: 1.02;
+  line-height: 1;
   letter-spacing: -0.005em;
   text-shadow:
     0 1px 2px rgba(14, 32, 62, 0.55),
@@ -276,11 +280,10 @@
     background: linear-gradient(#0d1c33, #1c3a63 45%, #0d1c33);
   }
 
-  .story__title {
-    top: auto;
-    bottom: 11vh;
-    left: 6vw;
-    max-width: 88vw;
+  .story__hero {
+    top: 15.5vh;
+    left: 9vw;
+    max-width: 86vw;
   }
 
   /* Dizeler filmin altındaki boş alana yazılır; hiçbir kareyi kapatmaz. */
@@ -585,9 +588,11 @@
 .story__title .ch {
   display: inline-block;
   --tt: 0;
-  transform: translate(calc(var(--dx) * var(--tt) * 1px), calc(var(--dy) * var(--tt) * 1px))
-    rotate(calc(var(--r) * var(--tt) * 1deg));
-  opacity: calc(1 - var(--tt) * 1.1);
+  /* Satırın sonundaki harfler önce gider (--k büyük), baştakiler en son; hepsi tt = 1'de tamamen gitmiş olur. */
+  --t: clamp(0, calc(var(--tt) * 1.8 - (1 - var(--k, 0)) * 0.8), 1);
+  transform: translate(calc(var(--dx) * var(--t) * 1px), calc(var(--dy) * var(--t) * 1px))
+    rotate(calc(var(--r) * var(--t) * 1deg));
+  opacity: calc(1 - var(--t));
 }
 
 .story__title {
@@ -729,5 +734,249 @@
 @media (max-width: 700px) {
   .story__title .w {
     margin-right: 0.14em;
+  }
+}
+
+/* Marka imzası: başlığın altında küçük bir yazı ve Iris'in gökkuşağı çizgisi; başlıkla birlikte söner. */
+.story__brand {
+  position: absolute;
+  z-index: 3;
+  left: 6vw;
+  bottom: 9vh;
+  margin: 0;
+  padding-bottom: 0.55rem;
+  color: #fff6e2;
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.25rem, 1.7vw, 1.9rem);
+  font-style: italic;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 14px rgba(8, 20, 48, 0.55);
+  pointer-events: none;
+}
+
+.story__brand::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, #e8505b, #f2894a, #f6c453, #7cc47a, #4fb3c9, #4f7bd0, #9a6ad0);
+}
+
+@media (max-width: 700px) {
+  .story__brand {
+    bottom: auto;
+    top: 10.9vh;
+    left: 9vw;
+  }
+}
+
+/* Telefon açılışı: dikey tuval, ilk ekranı kaplar ve kaydırınca zarf karelerine açılır. Masaüstünde yok. */
+.film__open {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .story .s-world .film__open {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 100%;
+    transform-origin: 62% 78%;
+    pointer-events: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* ---------- Açılış: ray çizgileri, alt başlık ve düğme ---------- */
+
+.story__hero {
+  position: absolute;
+  z-index: 3;
+  top: 27vh;
+  left: 6vw;
+  max-width: min(46rem, 50vw);
+}
+
+.story__hero .story__title {
+  position: static;
+  max-width: none;
+}
+
+.story__lede {
+  margin-top: 1.5rem;
+  pointer-events: none;
+}
+
+.story__sub {
+  max-width: 24rem;
+  margin: 0;
+  color: #fff6e2;
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.2rem, 1.9vw, 1.85rem);
+  line-height: 1.2;
+  text-shadow: 0 1px 2px rgba(14, 32, 62, 0.55), 0 0 0.6em rgba(14, 32, 62, 0.45);
+}
+
+.story__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.8rem;
+  padding: 0.8rem 0.8rem 0.8rem 1.1rem;
+  border: 1px solid rgba(255, 246, 226, 0.22);
+  background: #0d1c33;
+  color: #fff6e2;
+  font: 500 0.72rem/1 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  pointer-events: auto;
+}
+
+.story__cta i {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid rgba(255, 246, 226, 0.4);
+  font-size: 0.85rem;
+  font-style: normal;
+  letter-spacing: 0;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.story__cta:hover i,
+.story__cta:focus-visible i {
+  background: #fff6e2;
+  color: #0d1c33;
+}
+
+.story__cta:focus-visible {
+  outline: 2px solid #f6c453;
+  outline-offset: 3px;
+}
+
+/* Ray: iki dikey ve iki yatay ince çizgi, sol rayda gökkuşağı renkli çentikler, kesişimde ✦ */
+.story__rails {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: rgba(255, 246, 226, 0.3);
+}
+
+.rail {
+  position: absolute;
+  background: currentColor;
+}
+
+.rail--v1,
+.rail--v2 {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.rail--h1,
+.rail--h2 {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.rail--v1 { left: 5.35vw; transform-origin: top; }
+.rail--v2 { left: 85.6vw; transform-origin: bottom; }
+.rail--h1 { top: 8.6vh; transform-origin: left; }
+.rail--h2 { top: 70.8vh; transform-origin: right; }
+
+.rail__scale {
+  position: absolute;
+  left: 5.35vw;
+  top: calc(8.6vh + 4.5rem);
+  display: grid;
+  gap: 2.1rem;
+}
+
+.rail__scale i {
+  display: block;
+  width: 0.7rem;
+  height: 1px;
+}
+
+.rail__star {
+  position: absolute;
+  left: calc(5.35vw - 7px);
+  top: calc(70.8vh - 7px);
+  width: 15px;
+  height: 15px;
+  background: #fff6e2;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rail--v1,
+  .rail--v2 {
+    animation: rail-y 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s backwards;
+  }
+
+  .rail--h1,
+  .rail--h2 {
+    animation: rail-x 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s backwards;
+  }
+
+  .rail__scale,
+  .rail__star {
+    animation: story-title-in 1s ease 1.1s backwards;
+  }
+
+  .story__lede {
+    animation: story-title-in 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s backwards;
+  }
+}
+
+@keyframes rail-x {
+  from { transform: scaleX(0); }
+}
+
+@keyframes rail-y {
+  from { transform: scaleY(0); }
+}
+
+@media (max-width: 700px) {
+  .rail--v1 { left: 4.2vw; }
+  .rail--v2,
+  .rail--h2 { display: none; }
+  .rail--h1 { top: 9.8vh; }
+
+  .rail__scale {
+    left: 4.2vw;
+    top: calc(9.8vh + 3rem);
+    gap: 1.7rem;
+  }
+
+  .rail__star {
+    left: calc(4.2vw - 7px);
+    top: calc(9.8vh - 7px);
+  }
+
+  .story__hero {
+    top: 15.5vh;
+    left: 9vw;
+    max-width: 86vw;
+  }
+
+  .story__sub {
+    max-width: 19rem;
+    font-size: 1.12rem;
+  }
+
+  .story__cta {
+    margin-top: 1.4rem;
   }
 }

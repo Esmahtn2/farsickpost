@@ -44,6 +44,8 @@ export const ui = {
       postcard: 'Kartpostal',
     },
     heroLine: 'Hiç tanımadığın birinden bir kart.',
+    heroSub: 'Iris kartını bir yabancıya taşır, sana da birininkini getirir.',
+    heroCta: 'Bekleme listesine katıl',
   },
   en: {
     join: 'Join',
@@ -58,5 +60,7 @@ export const ui = {
       postcard: 'Postcard',
     },
     heroLine: 'A card from someone you’ve never met.',
+    heroSub: 'Iris carries your card to a stranger and brings you one in return.',
+    heroCta: 'Join the waitlist',
   },
 };

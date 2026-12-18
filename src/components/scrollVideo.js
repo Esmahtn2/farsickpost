@@ -16,6 +16,7 @@ const smooth = (u) => u * u * (3 - 2 * u);
 /**
  * Birleşimde çapraz geçişin yarım genişliği (saniye): toplam geçiş 2 * FADE.
  * Bir klip kendi birleşimi için { fade } verebilir (pozlar çok farklıysa daha uzun geçiş).
+ * { soft: true }: bu birleşimde iki karenin aynı olduğu biliniyorsa yakınlaşma, bulanıklık ve ışık uygulanmaz.
  */
 const FADE = 0.35;
 /** Birleşimde "içinden geçme": giden klip yaklaşır ve bulanıklaşır, gelen klip yakından gelip oturur. */
@@ -111,14 +112,14 @@ export function createScrollVideo({ clips, container, onFirstFrame, onError }) {
     let b = 0;
     if (i > 0) {
       const u = joinU(i); // gelen: yakından gelip oturur
-      if (u > 0 && u < 1) {
+      if (u > 0 && u < 1 && !clips[i].soft) {
         s += PUSH * (1 - smooth(u));
         b += BLUR * Math.sin(Math.PI * u); // bulanıklık tam ortada, iki görüntü üst üsteyken en fazla
       }
     }
     if (i + 1 < clips.length) {
       const u = joinU(i + 1); // giden: yaklaşır
-      if (u > 0 && u < 1) {
+      if (u > 0 && u < 1 && !clips[i + 1].soft) {
         s += PUSH * smooth(u);
         b += BLUR * Math.sin(Math.PI * u);
       }
@@ -131,7 +132,7 @@ export function createScrollVideo({ clips, container, onFirstFrame, onError }) {
     let g = 0;
     for (let i = 1; i < clips.length; i++) {
       const u = joinU(i);
-      if (u > 0 && u < 1) g = Math.max(g, Math.pow(Math.sin(Math.PI * u), 1.4));
+      if (u > 0 && u < 1 && !clips[i].soft) g = Math.max(g, Math.pow(Math.sin(Math.PI * u), 1.4));
     }
     return g;
   };
