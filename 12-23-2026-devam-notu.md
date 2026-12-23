@@ -57,7 +57,8 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 
 - [ ] **Katılım formu canlıda hiçbir yere bağlı değil, kayıtlar tutulmuyor.** Bağlanmadan linki yayma. Formspree'de form aç, tam adresini Vercel'de `VITE_FORM_ENDPOINT` ortam değişkenine yaz, yeniden yayınla.
 - [x] Gizlilik metinleri tamamlandı (23.12.2026), taslak uyarısı kalktı
-- [ ] Gizlilik metninde veri sorumlusunun adı ve adresi yok, yalnızca "bireysel yürüten kişi" yazıyor. KVKK kimlik ister: ad yazılacak. Metin hukukçu görmedi. Form Formspree dışında bir yere bağlanırsa 5. madde değişmeli.
+- [x] Gizlilik metinlerine veri sorumlusunun adı eklendi
+- [ ] Gizlilik metninde açık adres yok ve metni hukukçu görmedi. Form Formspree dışında bir yere bağlanırsa 5. madde değişmeli.
 - [x] Site ilk açılışta İngilizce; yalnızca ziyaretçinin seçtiği dil saklanıyor
 - [ ] Forma ülke alanı, otomatik dil kaydı ve kayıt sonrası "arkadaşına gönder" bağlantısı (önerildi, onay bekliyor)
 - [ ] info@sentbyiris.com adresini başka bir hesaptan dene
