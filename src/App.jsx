@@ -27,7 +27,9 @@ import { appCopy } from './content/appCopy.js';
 import { useStageMode } from './stage/stageStore.js';
 import { apiRequest } from './lib/api.js';
 
-const LANG_KEY = 'sentbyiris.lang';
+// Site İngilizce açılır; yalnızca ziyaretçinin kendi seçtiği dil saklanır. Eski 'sentbyiris.lang'
+// anahtarı seçim yapılmadan da Türkçe yazıyordu, o yüzden okunmaz.
+const LANG_KEY = 'sentbyiris.lang.secilen';
 const LANGS = ['tr', 'en'];
 // '/atlas' ve '/ledger' eski adresler: Kartlarım'ın harita sekmesine ve Profil'e açılır.
 const APP_ROUTES = new Set([
@@ -58,7 +60,7 @@ function initialLang() {
   } catch {
     /* localStorage kapalı olabilir */
   }
-  return 'tr';
+  return 'en';
 }
 
 // Yalnızca hikâye sayfası yayınlanırken (sunucusuz) giriş bağlantısı gizlenir.
@@ -142,17 +144,20 @@ function LandingPage({ lang, setLang, onNavigate }) {
 }
 
 export default function App() {
-  const [lang, setLang] = useState(initialLang);
+  const [lang, setLangState] = useState(initialLang);
+  const setLang = useCallback((next) => {
+    setLangState(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      /* yok say */
+    }
+  }, []);
   const [path, setPath] = useState(() => window.location.pathname || '/');
   const [auth, setAuth] = useState({ loaded: false, user: null, devMode: false });
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    try {
-      localStorage.setItem(LANG_KEY, lang);
-    } catch {
-      /* yok say */
-    }
   }, [lang]);
 
   useEffect(() => {
