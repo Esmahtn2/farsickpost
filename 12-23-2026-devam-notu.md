@@ -63,7 +63,8 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 ### Marka ve sosyal hesaplar
 
 - [ ] Karar: profil resmi "Iris.", kapakta "Sent by Iris" ve tanıtım cümlesi (öneri bu)
-- [ ] Karar: sitenin sekme simgesini yeni logoyla değiştirmek, paylaşım görselini eklemek (`public/favicon.svg` hâlâ eski)
+- [x] Sekme simgesi yenilendi (`public/favicon.ico`, `favicon-48.png`, `favicon-192.png`, `apple-touch-icon.png`; eski `favicon.svg` artık kullanılmıyor)
+- [ ] Karar: link paylaşılınca çıkan görseli eklemek (`marka/12-23-2026-sentbyiris-paylasim-1200x630.png`)
 - [ ] Hesapları aç: Instagram'da `sentbyiris` dolu, öneri `sentbyirispost`. TikTok, X ve Reddit'te `sentbyiris` boş mu bak.
 
 ### Site
