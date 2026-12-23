@@ -4,6 +4,7 @@ export const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL || 'info@sentbyi
 
 // Açılmış sosyal hesaplar. Yeni hesap açılınca buraya bir satır eklemek yeterli.
 export const SOCIAL_LINKS = [
+  { label: 'Instagram', url: 'https://www.instagram.com/sent.byiris/' },
   { label: 'TikTok', url: 'https://www.tiktok.com/@sentbyiris' },
   { label: 'X', url: 'https://x.com/sentbyiris' },
 ];

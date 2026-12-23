@@ -66,7 +66,8 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 - [x] Sekme simgesi yenilendi (`public/favicon.ico`, `favicon-48.png`, `favicon-192.png`, `apple-touch-icon.png`; eski `favicon.svg` artık kullanılmıyor)
 - [x] Link paylaşılınca çıkan görsel eklendi (`public/paylasim.png`)
 - [x] TikTok ve X `sentbyiris` adıyla açıldı, alt bilgiye eklendi (`src/content/footer.js` içindeki `SOCIAL_LINKS`)
-- [ ] Instagram'ı aç: `sentbyiris` dolu, öneri `sentbyiris.post`, olmazsa `sentbyirispost`. Açılınca `SOCIAL_LINKS`'e ekle. Reddit de açılmadı.
+- [x] Instagram `sent.byiris` adıyla açıldı, alt bilgiye eklendi
+- [ ] Reddit hesabı açılmadı
 
 ### Site
 
