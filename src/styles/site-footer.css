@@ -77,6 +77,21 @@
   outline-offset: 3px;
 }
 
+.site-footer .site-footer__social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.4rem;
+  margin-top: 0.9rem;
+}
+
+.site-footer .site-footer__social li {
+  margin-top: 0;
+}
+
+.site-footer .site-footer__social a {
+  min-width: 1.5rem;
+}
+
 .site-footer__soon {
   color: rgba(233, 223, 201, 0.6);
   font-style: italic;

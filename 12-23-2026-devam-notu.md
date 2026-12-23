@@ -64,8 +64,9 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 
 - [ ] Karar: profil resmi "Iris.", kapakta "Sent by Iris" ve tanıtım cümlesi (öneri bu)
 - [x] Sekme simgesi yenilendi (`public/favicon.ico`, `favicon-48.png`, `favicon-192.png`, `apple-touch-icon.png`; eski `favicon.svg` artık kullanılmıyor)
-- [ ] Karar: link paylaşılınca çıkan görseli eklemek (`marka/12-23-2026-sentbyiris-paylasim-1200x630.png`)
-- [ ] Hesapları aç: Instagram'da `sentbyiris` dolu, öneri `sentbyirispost`. TikTok, X ve Reddit'te `sentbyiris` boş mu bak.
+- [x] Link paylaşılınca çıkan görsel eklendi (`public/paylasim.png`)
+- [x] TikTok ve X `sentbyiris` adıyla açıldı, alt bilgiye eklendi (`src/content/footer.js` içindeki `SOCIAL_LINKS`)
+- [ ] Instagram'ı aç: `sentbyiris` dolu, öneri `sentbyiris.post`, olmazsa `sentbyirispost`. Açılınca `SOCIAL_LINKS`'e ekle. Reddit de açılmadı.
 
 ### Site
 

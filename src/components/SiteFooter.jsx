@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL, footerCopy } from '../content/footer.js';
+import { CONTACT_EMAIL, SOCIAL_LINKS, footerCopy } from '../content/footer.js';
 import '../styles/site-footer.css';
 
 const LANGS = ['tr', 'en'];
@@ -74,6 +74,15 @@ export default function SiteFooter({ lang, onLang, onNavigate, user }) {
             <li>
               <a href={t.privacyUrl}>{t.privacy}</a>
             </li>
+          </ul>
+          <ul className="site-footer__social" aria-label={t.social}>
+            {SOCIAL_LINKS.map(({ label, url }) => (
+              <li key={url}>
+                <a href={url} target="_blank" rel="me noopener noreferrer" lang="en">
+                  {label}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
       </div>
