@@ -1,31 +1,32 @@
 // Her dil için sahne sırasıyla dize öbekleri; her öbek satır dizisidir.
 // Sıra sahnedeki sırayla aynı: [0] Sky, [1] Descent, [2] Earth, [3] Road, [4] Today (sahnesi yok), [5] Invitation.
-// On iki dizelik şiir: ilk dört sahne birer beyit, davet sahnesi son dört dize.
+// On dört dizelik şiir, mermer filmin sahnelerine göre: Iris, yolcu, yazıcı, ulak, uzanan heykeller [4],
+// sonra [5] karanlık (ilk iki dize) ve davet (son iki dize).
 export const verses = {
   tr: [
-    ['Tanrıların bir sözü olduğunda,', 'İris taşırdı onu, göğün ucunda.'],
-    ['Gökten denize indi, denizden yere;', 'yağmur dinince bir renk serilirdi göklere.'],
-    ['İnsanın yoktu göklerde habercisi,', 'kâğıda döküldü sözün en incesi.'],
-    ['Dağları aştı zarflar, denizleri geçti;', 'uzaktaki eller birbirine değdi.'],
-    null, // [4] Today sahnesi yok; dizeleri davet sahnesinin başında
+    ['Önce gök konuştu; söz ağırdı, taş kesildi.', 'İris bir ip saldı, tanrıların sesi indi.'],
+    ['Göğün yükünü bir yolcu devraldı;', 'sırtında söz, önünde uzun gece kaldı.'],
+    ['Sonra insan, mum eriyene dek yazdı;', 'sözünü katlayıp kan rengi mührü bastı.'],
+    ['Kızıl göğün altında at sürdü ulak;', 'bir selam uğruna kısaldı uzak.'],
+    ['Çağlar boyu bir habere uzandı eller;', 'beklerken taşa döndü bütün nesiller.'],
     [
-      'Şimdi her söz bir anda varıyor.',
-      'Beklemek nedir, kimse hatırlamıyor.',
-      'Gel, yavaş yolu yeniden açalım;',
-      'bir gün senin kutuna da bir kart bırakalım.',
+      'Şimdi söz yollanır, varır bir anda;',
+      'beklemenin tadı kaldı karanlıkta.',
+      'Gel, o eski yolu yeniden açalım;',
+      'bir gün senin kutuna da bir zarf bırakalım.',
     ],
   ],
   en: [
-    ['When the gods had a word for the world below,', 'Iris carried it down the rainbow.'],
-    ['From sky to sea, from sea to land:', 'the rain would pass, and a rainbow spanned.'],
-    ['We had no messenger in the sky,', 'so words went down on paper, by and by.'],
-    ['A stamp, a postmark, a box on the street,', 'and far-off hands, at last, could meet.'],
-    null, // [4] Today sahnesi yok; dizeleri davet sahnesinin başında
+    ['First the sky spoke; the word was heavy, and turned to stone.', 'Iris let down a rope, and the voice of the gods came down.'],
+    ['A traveller shouldered what the heavens sent;', 'the word upon his back, into the long night he went.'],
+    ['Then we wrote until the candle died,', 'folded our words, and sealed them blood-red inside.'],
+    ['Beneath a crimson sky the courier rode;', 'for a single greeting, the distance closed.'],
+    ['For ages, hands reached out for word to come;', 'waiting, whole generations turned to stone.'],
     [
-      'Now every word arrives the moment it’s sent,',
-      'and we’ve forgotten what waiting meant.',
-      'So come, let’s open the slow road again:',
-      'a few warm lines, an honest pen.',
+      'Now words are sent and arrive in a spark;',
+      'the taste of waiting is left in the dark.',
+      'So come, let us open the old road again,',
+      'and one day leave an envelope in your name.',
     ],
   ],
 };
@@ -37,6 +38,10 @@ export const ui = {
     flowLabel: 'Sayfa akışı',
     flowSteps: {
       sky: 'Gök',
+      iris: 'Haberci',
+      traveller: 'Yolcu',
+      seal: 'Mühür',
+      courier: 'Ulak',
       descent: 'İniş',
       earth: 'Toprak',
       road: 'Yol',
@@ -53,6 +58,10 @@ export const ui = {
     flowLabel: 'Page journey',
     flowSteps: {
       sky: 'Sky',
+      iris: 'Messenger',
+      traveller: 'Traveller',
+      seal: 'Seal',
+      courier: 'Courier',
       descent: 'Descent',
       earth: 'Earth',
       road: 'Road',

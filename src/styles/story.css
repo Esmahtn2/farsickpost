@@ -212,6 +212,7 @@
 
 /* Parlak köpük ve toz üstünde de okunsun: halo biraz daha koyu */
 .story .verse::before {
+  opacity: var(--halo, 1);
   background: radial-gradient(
     ellipse at center,
     rgba(var(--verse-shade), 0.5) 0%,
@@ -248,6 +249,192 @@
   transform: none;
 }
 
+/* Mermer akış: dizeler açılış başlığının sesini taşır (aynı aile ve ağırlık: Instrument Serif 400, krem), ondan belirgin küçük.
+   Her beyit tam iki satır: bir dize bir satır, masaüstünde dize içinde kırılma yok (boyut en uzun dizeye göre seçildi).
+   Tek kural: hep sol altta, sol kenardan başlıkla aynı hizada (6vw). Yalnızca konu sol alttaysa (yazıcının mumu ve masası, zarf)
+   --m-top ile sol üste geçer. Açık zeminde (mermer masa, kızıl gök, sis) okunsun diye yazının arkasında yumuşak, yerel,
+   siyaha yakın bir koyuluk durur. */
+.story .verse-wrap--m .verse {
+  color: #fff6e2;
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.5rem, 2.8vw, 3.2rem);
+  font-weight: 400;
+  font-feature-settings: normal;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  text-shadow:
+    0 1px 2px rgba(5, 7, 12, 0.7),
+    0 0 0.6em rgba(5, 7, 12, 0.55);
+}
+
+/* İngilizce dizeler daha uzun: tek satıra sığsın diye bir kademe küçük */
+:lang(en) .story .verse-wrap--m .verse {
+  font-size: clamp(1.3rem, 2.15vw, 2.5rem);
+}
+
+/* Büyük baş harf ve kalın finale yok: başlıktaki gibi düz, tek ağırlık */
+.story .verse-wrap--m .verse__line:first-child::first-letter {
+  font-size: 1em;
+  font-weight: 400;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+
+.story .verse-wrap--m .verse__line {
+  font-size: 1em;
+}
+
+.story .verse-wrap--m .verse__line--finale {
+  margin-top: -0.22em;
+  font-size: 1em;
+  font-style: italic;
+  font-weight: 400;
+}
+
+@media (min-width: 768px) {
+  .story .verse-wrap--m .verse {
+    top: auto;
+    bottom: 9vh;
+    left: 6vw;
+    max-width: none;
+    transform: none;
+  }
+
+  .story .verse-wrap--m .verse__line {
+    white-space: nowrap;
+  }
+
+  .story .verse-wrap--m-top .verse {
+    top: 13vh;
+    bottom: auto;
+  }
+
+  .story .verse-wrap--m .verse::before {
+    inset: -0.8em -1.4em;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(7, 9, 14, 0.6) 0%,
+      rgba(7, 9, 14, 0.38) 46%,
+      rgba(7, 9, 14, 0) 76%
+    );
+  }
+}
+
+/* Telefon: aynı aile ve ağırlık, sola hizalı, ekranın alt üçte birinde ve akış çubuğunun üstünde. Belirgin olsun diye büyük;
+   bir dize en fazla iki satıra dengeli bölünür (kelime ortasından bölünmez). Yazının arkasında, yalnızca dize görünürken beliren,
+   alttan yukarı sönen siyah yerel bir geçiş durur. Satırlar yazılırken hafifçe aşağıdan yukarı gelir. */
+@media (max-width: 767px) {
+  .story .verse-wrap--m .verse,
+  :lang(en) .story .verse-wrap--m .verse {
+    top: auto;
+    bottom: 11vh;
+    left: 6vw;
+    max-width: 88vw;
+    font-size: clamp(1.55rem, 7.2vw, 2.15rem);
+    line-height: 1.08;
+    letter-spacing: -0.008em;
+    text-align: left;
+    transform: none;
+    text-shadow:
+      0 1px 2px rgba(3, 4, 8, 0.95),
+      0 0 0.35em rgba(3, 4, 8, 0.85),
+      0 0 1em rgba(3, 4, 8, 0.6);
+  }
+
+  :lang(en) .story .verse-wrap--m .verse {
+    font-size: clamp(1.4rem, 6.4vw, 1.95rem);
+  }
+
+  /* Davet: zarf sağ altta durur, beyit onun üstüne binmesin diye bir kademe yukarıda */
+  .story [data-v='v5'].verse-wrap--m .verse,
+  :lang(en) .story [data-v='v5'].verse-wrap--m .verse {
+    bottom: 25vh;
+  }
+
+  .story .verse-wrap--m .verse__line {
+    margin-inline: -0.16em;
+    overflow-wrap: normal;
+    hyphens: none;
+    text-wrap: balance;
+    opacity: clamp(0, calc(var(--ink) / 30), 1);
+    transform: translateY(calc((1 - min(1, var(--ink) / 90)) * 0.4em));
+  }
+
+  .story .verse-wrap--m .verse__line + .verse__line {
+    margin-top: 0.02em;
+  }
+
+  .story .verse-wrap--m .verse::before {
+    inset: auto;
+    top: -4.5em;
+    bottom: -11vh;
+    left: -6vw;
+    width: 100vw;
+    background: linear-gradient(
+      to top,
+      rgba(4, 5, 9, 0.92) 0%,
+      rgba(4, 5, 9, 0.8) 38%,
+      rgba(4, 5, 9, 0.5) 68%,
+      rgba(4, 5, 9, 0) 100%
+    );
+  }
+
+  /* Alttaki gölge: açılıştaki mavi perde sahnesinde kobalt, mermer film boyunca siyaha yakın (JS --scrim-rgb verir).
+     Seçici çift yazıldı: dosyanın ilerisindeki sabit lacivert kuralı ezsin. */
+  .story__stage.story__stage::after {
+    background: linear-gradient(
+      to top,
+      rgba(var(--scrim-rgb, 12, 54, 108), 0.84) 0%,
+      rgba(var(--scrim-rgb, 12, 54, 108), 0.5) 42%,
+      rgba(var(--scrim-rgb, 12, 54, 108), 0) 100%
+    );
+  }
+}
+
+/* Dar dize: ortadaki konuya (at ve binici, ip ve zarf) uzanmasın diye satırlar biraz küçülür */
+@media (min-width: 768px) {
+  .verse-wrap--tight .verse__line {
+    font-size: 0.86em;
+  }
+
+  .verse-wrap--tight .verse__line--finale {
+    font-size: 0.9em;
+  }
+
+  /* Alt satıra inen dizeler dengeli bölünür: sonda tek kelime kalmaz */
+  .story .verse__line {
+    text-wrap: balance;
+  }
+
+  /* Dar dize kenara biraz daha yakın başlar: ortadaki heykele mesafe kalır.
+     Genişlik sınırlı: uzun (İngilizce) satırlar heykelin üstüne uzanmak yerine alt satıra iner. */
+  .verse-wrap--tight .verse {
+    left: 4.5vw;
+    max-width: 31.5vw;
+  }
+
+  /* Davet: ortadaki ipe kadar yer var */
+  .verse-wrap--tight[data-v='v5'] .verse {
+    max-width: 40vw;
+  }
+
+  /* Ulak: kamera atın çevresinde döner, binici sol üste yaklaşır; dize biraz daha küçük ve kenarda */
+  .verse-wrap--tight.verse-wrap--low .verse {
+    left: 3.5vw;
+    max-width: 29vw;
+  }
+
+  .verse-wrap--tight.verse-wrap--low .verse__line {
+    font-size: 0.8em;
+  }
+
+  /* Haberci: Iris'in kanatları üst köşeleri doldurur; yazı sağ altta, kaidenin yanındaki boşlukta durur */
+  .story__chapter[data-id='iris'] {
+    top: auto;
+    bottom: 11vh;
+  }
+}
+
 .verse-wrap--cold .verse {
   top: 50%;
   left: 50%;
@@ -277,7 +464,7 @@
   /* Film tam genişlikte, üst-orta bölgede durur; üstte ve altta koyu boşluk kalır. */
   .story,
   .story__stage {
-    background: linear-gradient(#0d1c33, #1c3a63 45%, #0d1c33);
+    background: linear-gradient(#2a6bb3, #1f5fa6 50%, #1a5496);
   }
 
   .story__hero {
@@ -719,19 +906,29 @@
   mask-image: linear-gradient(100deg, transparent calc(var(--wb) - 24%), #000 var(--wb), #000 var(--wa), transparent calc(var(--wa) + 24%));
 }
 
-/* Telefon: film büyütüldü; üst ve alt kenarı laciverte yumuşar, şerit gibi durmaz. */
-@media (max-width: 700px) {
+/* Telefon: film ekranı tamamen doldurur. Dizelerin altı, kapaktaki kobalt maviye yakın yumuşak bir gölgeyle okunur kılınır. */
+@media (max-width: 767px) {
   .story .s-world :is(.film__still, canvas),
   .story .s-eller :is(.film__still, canvas),
   .story .s-perde :is(.film__still, canvas),
   .story .s-davet :is(.film__still, canvas) {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 13%, #000 87%, transparent 100%);
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .story__stage::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 38vh;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(to top, rgba(12, 54, 108, 0.84) 0%, rgba(16, 66, 124, 0.5) 42%, rgba(20, 78, 140, 0) 100%);
   }
 }
 
 /* Telefon: başlık kelime kelime dağıldığından kelimeler arasına nefes payı */
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .story__title .w {
     margin-right: 0.14em;
   }
@@ -764,7 +961,7 @@
   background: linear-gradient(90deg, #e8505b, #f2894a, #f6c453, #7cc47a, #4fb3c9, #4f7bd0, #9a6ad0);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .story__brand {
     bottom: auto;
     top: 10.9vh;
@@ -772,12 +969,14 @@
   }
 }
 
-/* Telefon açılışı: dikey tuval, ilk ekranı kaplar ve kaydırınca zarf karelerine açılır. Masaüstünde yok. */
-.film__open {
+/* Telefon açılışı: dikey tuval, ilk ekranı kaplar ve kaydırınca zarf karelerine açılır. Masaüstünde yok.
+   Seçici bilerek güçlü: `.shot img { display: block }` kuralı zayıf seçiciyi eziyor, dikey resim masaüstünde
+   sayfa açılırken bir an kendi boyutunda filmin üstünde görünüyordu. */
+.story .s-world .film__open {
   display: none;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 767px) {
   .story .s-world .film__open {
     display: block;
     position: absolute;
@@ -948,27 +1147,27 @@
   from { transform: scaleY(0); }
 }
 
-@media (max-width: 700px) {
-  .rail--v1 { left: 4.2vw; }
+@media (max-width: 767px) {
+  .rail--v1 { left: 20px; }
   .rail--v2,
   .rail--h2 { display: none; }
   .rail--h1 { top: 9.8vh; }
 
   .rail__scale {
-    left: 4.2vw;
+    left: 20px;
     top: calc(9.8vh + 3rem);
     gap: 1.7rem;
   }
 
   .rail__star {
-    left: calc(4.2vw - 7px);
+    left: calc(20px - 7px);
     top: calc(9.8vh - 7px);
   }
 
   .story__hero {
     top: 15.5vh;
-    left: 9vw;
-    max-width: 86vw;
+    left: 10.5vw;
+    max-width: 84vw;
   }
 
   .story__sub {
@@ -978,5 +1177,315 @@
 
   .story__cta {
     margin-top: 1.4rem;
+  }
+}
+
+/* Telefon metinleri: dize küçülür ve satırları tek parça sığar; bölüm yazısı küçük ve sol üstte durur (konuların kafasına binmez). */
+@media (max-width: 767px) {
+  .story .verse {
+    max-width: 92vw;
+    bottom: 9.5vh;
+    font-size: clamp(1rem, 4.4vw, 1.25rem);
+    line-height: 1.4;
+  }
+
+  .story__chapter {
+    right: auto;
+    left: 9vw;
+    top: 10.8vh;
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    text-align: left;
+  }
+
+  .story__chapter-n {
+    font-size: 1rem;
+    -webkit-text-stroke-width: 0.8px;
+  }
+
+  .story__chapter-t {
+    font-size: 2rem;
+    letter-spacing: 0;
+  }
+}
+
+/* Telefon: açılış resminin bulanık kopyası ve ekranın çevresinde ince beyaz çerçeve. Masaüstünde görünmez. */
+.story__fill,
+.story__frame {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .story__fill {
+    display: block;
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    object-fit: cover;
+    filter: blur(22px) saturate(1.15);
+    pointer-events: none;
+  }
+
+  .story__frame {
+    display: block;
+    position: absolute;
+    inset: 20px;
+    z-index: 5;
+    border: 1px solid rgba(252, 240, 214, 0.85);
+    box-shadow: 0 0 0 1px rgba(22, 32, 52, 0.28), 0 0 6px rgba(22, 32, 52, 0.25);
+    pointer-events: none;
+  }
+
+  .story__brand {
+    left: 10.5vw;
+  }
+}
+
+/* Masaüstü: daha büyük kapak başlığı, belirgin ray çizgileri, küçültülmüş bölüm yazıları */
+@media (min-width: 768px) {
+  .story__hero {
+    top: 23vh;
+    max-width: min(54rem, 53vw);
+  }
+
+  .story__title,
+  .story__hero .story__title {
+    font-size: clamp(2.8rem, 7.4vw, 9rem);
+  }
+
+  .story__sub {
+    max-width: 30rem;
+    font-size: clamp(1.3rem, 2.1vw, 2.2rem);
+  }
+
+  .story__rails {
+    color: rgba(255, 246, 226, 0.5);
+  }
+
+  .story__brand {
+    font-size: clamp(1.6rem, 2.4vw, 2.8rem);
+    padding-bottom: 0.65rem;
+  }
+
+  .story__brand::after {
+    height: 3px;
+  }
+
+  .story__chapter-n {
+    font-size: clamp(1.6rem, 3vw, 3.2rem);
+  }
+
+  .story__chapter-t {
+    font-size: clamp(3.6rem, 9.5vw, 10rem);
+  }
+}
+
+/* ---------- Sahne yapısı: hasır ip, piksel tozu, piksel açılması ---------- */
+
+/* Piksel açılması ve toz tuvalleri: küçük ızgara, keskin kenarlı büyütme */
+.story__pixel,
+.story__dust {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.story__dust {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Hasır ip: sol ray çizgisinin yerinde, bütün sahnelerde kesintisiz */
+.story__rope {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  left: calc(5.35vw - 4px);
+  width: 9px;
+  pointer-events: none;
+}
+
+.rope__strand {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  /* Bükülmüş lifler: eğik bantlar, üstüne yuvarlaklık veren ışık-gölge */
+  background:
+    linear-gradient(90deg, rgba(40, 24, 6, 0.55), rgba(40, 24, 6, 0) 32%, rgba(255, 244, 214, 0.38) 50%, rgba(40, 24, 6, 0) 68%, rgba(40, 24, 6, 0.6)),
+    repeating-linear-gradient(-52deg, #dcbb7e 0 3.2px, #9a7440 3.2px 4.4px, #ecd29c 4.4px 7.4px, #7a5a2c 7.4px 8.6px);
+  background-position: 0 0, 0 var(--ry, 0px);
+  background-size: 100% 100%, 100% 86px;
+  background-repeat: no-repeat, repeat;
+  box-shadow: 0 0 10px rgba(10, 22, 46, 0.35);
+}
+
+.rope__tag {
+  position: absolute;
+  left: 4px;
+  top: 0;
+  display: block;
+  transform-origin: 0 -14px;
+  will-change: transform;
+}
+
+/* Düğüm: zarfı ipe bağlar */
+.rope__knot {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 19px;
+  height: 15px;
+  border-radius: 45%;
+  background: radial-gradient(ellipse at 40% 35%, #ecd29c, #a27d45 60%, #6b4d24);
+  box-shadow: 0 1px 3px rgba(10, 22, 46, 0.5);
+}
+
+.rope__tag::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 2px;
+  height: 22px;
+  background: #b08a52;
+  transform: rotate(-24deg);
+  transform-origin: top;
+}
+
+.rope__tag svg {
+  position: absolute;
+  left: 4px;
+  top: 18px;
+  display: block;
+  fill: #f8e9cb;
+  stroke: #5b2433;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 3px rgba(10, 22, 46, 0.5));
+  transform: rotate(9deg);
+}
+
+.rope__tag svg circle {
+  fill: #b5533c;
+  stroke: none;
+}
+
+/* İp gelince alttaki noktalı yol ve sol ray çizgisi gereksiz */
+.orn__route,
+.rail--v1 {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .story__rope {
+    left: 16px;
+    width: 7px;
+  }
+
+  .rope__tag svg {
+    width: 26px;
+    height: 19px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rope__strand {
+    animation: rope-in 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s backwards;
+    transform-origin: top;
+  }
+}
+
+@keyframes rope-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* ---------- İniş: at klibinden sonra aşağı kayan uzun mermer görseli ---------- */
+.s-inis img {
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+/* Kenar karartması: bakışı ortaya, ipe toplar; büyütülmüş görselin yumuşaklığını da örter */
+.inis__vig {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0) 18%, rgba(0, 0, 0, 0) 82%, rgba(0, 0, 0, 0.3));
+}
+
+/* Pelerin -> Iris: açılış klibinin son karesi bu tuvalde ortadan yırtılıp açılır (storyFx.createTear). Videoların üstünde durur. */
+.shot canvas.film__tear {
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: none;
+  image-rendering: auto;
+}
+
+/* ---------- Son: kül ve kıvılcım tuvali, siyah zemin ---------- */
+/* Kart çıkarken zemin lacivert değil siyah kalır (zarf sahnesinin devamı). */
+.story__dim {
+  background: #05060a;
+}
+
+/* Kül ve kıvılcım (storyFx.createEmbers): karartmanın üstünde, kartın ve dizelerin altında. */
+.story__embers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Telefon: dizelerin altındaki mavi gölge, karanlık zarf ve kart sahnesinde söner (JS --scrim verir). */
+@media (max-width: 767px) {
+  .story__stage::after {
+    opacity: var(--scrim, 1);
+  }
+}
+
+/* ---------- Telefon düzeltmeleri (yazıcı dizesi, zarf sahnesi) ---------- */
+@media (max-width: 767px) {
+  /* Yazıcı: dize dört satıra bölünüp mühür basan ellerin üstüne çıkıyordu. Bir kademe küçük ve geniş: üç satır, masanın boş mermerinde kalır.
+     (Üste alınmadı: ekranın üst yarısı heykelin yüzü.) */
+  .story [data-v='v2'].verse-wrap--m .verse,
+  :lang(en) .story [data-v='v2'].verse-wrap--m .verse {
+    bottom: 9.5vh;
+    max-width: 92vw;
+    font-size: clamp(1.38rem, 6.2vw, 1.85rem);
+  }
+
+  /* Davet: iniş bittiğinde zarf ekranın %58'inde durur; beyit zarfın hemen üstünde, ekranın ortasının üstünde kalır. */
+  .story [data-v='v5'].verse-wrap--m .verse,
+  :lang(en) .story [data-v='v5'].verse-wrap--m .verse {
+    top: auto;
+    bottom: 54vh;
+  }
+
+  .story [data-v='v5'].verse-wrap--m .verse::before {
+    top: -2.2em;
+    bottom: -1.6em;
+    background: linear-gradient(
+      to bottom,
+      rgba(4, 5, 9, 0) 0%,
+      rgba(4, 5, 9, 0.72) 30%,
+      rgba(4, 5, 9, 0.72) 70%,
+      rgba(4, 5, 9, 0) 100%
+    );
+  }
+
+  /* İniş görseli zarftan sonra bitince alttaki boşluk görselin kendi siyahıyla dolar. */
+  .s-inis {
+    background: #010101;
   }
 }

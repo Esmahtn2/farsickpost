@@ -10,6 +10,7 @@ import JoinButton from './components/JoinButton.jsx';
 import PaintingStage from './components/PaintingStage.jsx';
 import GrainOverlay from './components/GrainOverlay.jsx';
 import AppShell from './components/AppShell.jsx';
+import SiteFooter from './components/SiteFooter.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DeskPage from './pages/DeskPage.jsx';
 import StampPage from './pages/StampPage.jsx';
@@ -135,6 +136,7 @@ function LandingPage({ lang, setLang, onNavigate }) {
         </div>
         )}
       </main>
+      <SiteFooter lang={lang} onLang={setLang} onNavigate={STATIC_SITE ? undefined : onNavigate} />
     </>
   );
 }
@@ -194,6 +196,8 @@ export default function App() {
   const onAuthSuccess = useCallback(
     (user) => {
       setAuth((curr) => ({ ...curr, loaded: true, user }));
+      // Sergi adresinden gelen ziyaretçi girişten sonra Sergi'de kalır.
+      if (window.location.pathname === '/gallery') return;
       navigate(user.profileReady ? '/desk' : '/ledger?welcome=1');
     },
     [navigate],
@@ -206,8 +210,6 @@ export default function App() {
   let content = null;
   if (salonHandle) {
     content = <SalonPage handle={salonHandle} lang={lang} onNavigate={navigate} />;
-  } else if (path === '/gallery') {
-    content = <GalleryPage lang={lang} user={auth.user} onNavigate={navigate} />;
   } else if (path === '/print') {
     // Kart arkası şablonu herkese açık; giriş gerekmez.
     content = <PrintPage lang={lang} />;
@@ -215,6 +217,9 @@ export default function App() {
     content = <p className="iris-lead">…</p>;
   } else if (!auth.user) {
     content = <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} />;
+  } else if (path === '/gallery') {
+    // Sergi yalnızca giriş yapmış üyelere açık (sunucu da /api/gallery için giriş ister).
+    content = <GalleryPage lang={lang} user={auth.user} onNavigate={navigate} />;
   } else if (path === '/stamp') {
     content = <StampPage lang={lang} devMode={auth.devMode} onNavigate={navigate} />;
   } else if (path === '/cards' || path === '/atlas' || path === '/album') {

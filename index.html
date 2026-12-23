@@ -24,13 +24,24 @@
     />
     <meta name="twitter:image" content="/assets/06-invitation-1360.jpg" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" as="image" href="/assets/v2/seq/world-s/000.webp" fetchpriority="high" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=EB+Garamond:ital,wght@0,400..600;1,400..600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Courier+Prime:wght@400;700&family=Caveat:wght@500..700&family=Instrument+Serif:ital@0;1&display=swap"
       rel="stylesheet"
     />
+    <!-- Hikâye sayfası: uygulama çizilene kadar krem yerine açılışın mavisi görünsün; açılış resmi erkenden insin. -->
+    <link rel="preload" as="image" href="/assets/v2/acilis-pelerin.jpg" media="(min-width: 768px)" />
+    <link rel="preload" as="image" href="/assets/v2/acilis-pelerin-m.jpg" media="(max-width: 767px)" />
+    <style>
+      html.is-story,
+      html.is-story body {
+        background: #1c3a63;
+      }
+    </style>
+    <script>
+      if (location.pathname === '/') document.documentElement.classList.add('is-story');
+    </script>
   </head>
   <body>
     <div id="root"></div>

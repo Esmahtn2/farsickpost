@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{font-family:'Instrument Serif',serif;display:flex;align-items:center;justify-content:center;--ink:#fff6e2;--bg:#0e0d0c;--red:#b3261e;color:var(--ink);background:var(--bg)}
+body.lt{--ink:#201c18;--bg:#f6efe0}
+body.tr{background:transparent}
+.r{color:var(--red)}
+/* üst üste imza */
+.st{line-height:.84;text-align:left}
+.st i{display:block;font-size:.3em;margin:0 0 .04em .07em;letter-spacing:.005em}
+.st b{font-weight:400;letter-spacing:-.025em}
+/* tek satır */
+.ln{line-height:1;letter-spacing:-.015em;white-space:nowrap}
+.tag{font-style:italic;opacity:.78;white-space:nowrap}
+</style></head><body>
+<script>
+const a=new URLSearchParams(location.search).get('a');const b=document.body;const vw=innerWidth,vh=innerHeight;
+const st=(px)=>`<div class="st" style="font-size:${px}px"><i>sent by</i><b>Iris<span class="r">.</span></b></div>`;
+const ln=(px)=>`<div class="ln" style="font-size:${px}px">Sent by Iris<span class="r">.</span></div>`;
+if(a==='profil'){b.innerHTML=`<div style="transform:translate(1.5%,-1%)">${st(vw*0.37)}</div>`;}
+else if(a==='yatay-koyu'){b.innerHTML=ln(vh*0.46);}
+else if(a==='yatay-acik'){b.className='lt';b.innerHTML=ln(vh*0.46);}
+else if(a==='seffaf-krem'){b.className='tr';b.innerHTML=ln(vh*0.62);}
+else if(a==='seffaf-murekkep'){b.className='lt tr';b.innerHTML=ln(vh*0.62);}
+else if(a==='ustuste-seffaf-krem'){b.className='tr';b.innerHTML=st(vh*0.62);}
+else if(a==='ustuste-seffaf-murekkep'){b.className='lt tr';b.innerHTML=st(vh*0.62);}
+else if(a==='iris-profil'){b.innerHTML=`<div style="font-size:${vw*0.42}px;line-height:1;letter-spacing:-.025em;transform:translate(2%,-3%)">Iris<span class="r">.</span></div>`;}
+else if(a==='iris-kapak'){b.innerHTML=`<div style="font-size:${vh*0.5}px;line-height:1;letter-spacing:-.025em;transform:translate(0,-3%)">Iris<span class="r">.</span></div>`;}
+else if(a==='iris-seffaf'){b.className=(new URLSearchParams(location.search).get('t')==='lt'?'lt ':'')+'tr';b.innerHTML=`<div style="font-size:${vh*0.78}px;line-height:1;letter-spacing:-.025em">Iris<span class="r">.</span></div>`;}
+else if(a==='simge'){b.innerHTML=`<div style="font-size:${vw*0.86}px;line-height:1;letter-spacing:-.02em;transform:translate(3%,-4%)">I<span class="r">.</span></div>`;}
+else if(a==='kapak'||a==='paylasim'){const k=a==='kapak';b.style.justifyContent='flex-start';b.innerHTML=`<div style="margin-left:${vw*(k?0.3:0.09)}px">${ln(vh*(k?0.3:0.24))}<div class="tag" style="font-size:${vh*(k?0.085:0.07)}px;margin-top:${vh*0.045}px">A card from someone you have never met.</div></div>`;}
+</script></body></html>

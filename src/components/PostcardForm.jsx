@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { postcard } from '../content/postcard.js';
 import '../styles/postcard.css';
 
@@ -7,32 +7,57 @@ import '../styles/postcard.css';
 const ENDPOINT = (import.meta.env.VITE_FORM_ENDPOINT || '/api/waitlist').trim();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-/** Dairesel posta damgası: çevresinde "SENT BY IRIS", ortasında günün tarihi. */
-function Postmark({ date }) {
+/**
+ * Kırmızı mum mühür: düzensiz kenarlı balmumu, ortasında markanın yayı kabartma.
+ * Hikâye boyunca görülen tek renkli nesne; kartta gönder düğmesidir.
+ */
+function WaxSeal() {
   const id = useId();
   return (
-    <svg className="postmark" viewBox="0 0 120 120" aria-hidden="true">
+    <svg className="seal__wax" viewBox="0 0 120 120" aria-hidden="true">
       <defs>
-        <path id={id} d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" />
+        <radialGradient id={`${id}-w`} cx="38%" cy="30%" r="80%">
+          <stop offset="0" stopColor="#d2473a" />
+          <stop offset="0.45" stopColor="#a31f22" />
+          <stop offset="1" stopColor="#5c0d14" />
+        </radialGradient>
+        <radialGradient id={`${id}-d`} cx="50%" cy="42%" r="60%">
+          <stop offset="0" stopColor="#8f181d" />
+          <stop offset="1" stopColor="#b3272a" />
+        </radialGradient>
       </defs>
-      <circle cx="60" cy="60" r="56" />
-      <circle cx="60" cy="60" r="34" />
-      <text className="postmark__ring">
-        <textPath href={`#${id}`} startOffset="0" textLength="270">
-          SENT BY IRIS • SENT BY IRIS •
-        </textPath>
-      </text>
-      <text className="postmark__date" x="60" y="64" textAnchor="middle">
-        {date}
-      </text>
-      <path className="postmark__waves" d="M116,44 q8,-5 16,0 t16,0 M116,56 q8,-5 16,0 t16,0 M116,68 q8,-5 16,0 t16,0" />
+      {/* Taşmış balmumu */}
+      <path
+        className="seal__blob"
+        fill={`url(#${id}-w)`}
+        d="M60 6c11-3 19 5 28 8 10 3 20 3 24 14 3 9-3 17-2 27 1 11 8 20 3 31-4 9-15 9-22 16-8 7-11 18-22 20-10 2-17-7-27-9-11-2-23 2-30-8-6-9 0-19-2-30C8 64 0 55 3 44c3-10 14-11 20-19 7-8 8-19 19-22 7-2 12 4 18 3z"
+      />
+      {/* Basılan yuva ve kabartma halka */}
+      <circle cx="60" cy="61" r="37" fill={`url(#${id}-d)`} />
+      <circle className="seal__ring" cx="60" cy="61" r="37" />
+      <circle className="seal__ring seal__ring--in" cx="60" cy="61" r="31" />
+      {/* Markanın yayı: gölge ve ışıkla kabartma */}
+      <g className="seal__mark seal__mark--shade" transform="translate(0.9 1.3)">
+        <path d="M40 72a20 20 0 0 1 40 0" />
+        <path d="M46.5 72a13.5 13.5 0 0 1 27 0" />
+        <path d="M53 72a7 7 0 0 1 14 0" />
+      </g>
+      <g className="seal__mark">
+        <path d="M40 72a20 20 0 0 1 40 0" />
+        <path d="M46.5 72a13.5 13.5 0 0 1 27 0" />
+        <path d="M53 72a7 7 0 0 1 14 0" />
+      </g>
+      {/* Parlak balmumu ışığı */}
+      <path className="seal__shine" d="M24 34c6-10 17-16 29-18" />
+      <path className="seal__shine seal__shine--low" d="M98 78c-3 9-10 16-19 20" />
     </svg>
   );
 }
 
 /**
- * Kartpostalın arka yüzü: solda kapanış dizeleri, sağda pul ve bekleme
- * listesi formu. Yalnızca e-posta ve şehir toplar.
+ * Katılım kartı: zarftan çıkan siyah mektup. Form bir mektup cümlesi gibi okunur
+ * ("Kartım şu adrese gelsin: …", "… şehrinden yazıyorum."), kırmızı mühürle gönderilir.
+ * Yalnızca e-posta ve şehir toplar.
  * disabled: sahne kartı henüz ortaya getirmediyse alanlar kullanılamaz.
  */
 export default function PostcardForm({ lang, disabled = false }) {
@@ -43,16 +68,6 @@ export default function PostcardForm({ lang, disabled = false }) {
   const [status, setStatus] = useState('idle'); // idle | sending | sent
   const sent = status === 'sent';
   const locked = disabled || sent || status === 'sending';
-
-  const today = useMemo(
-    () =>
-      new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      }).format(new Date()),
-    [lang],
-  );
 
   const set = (name) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
@@ -134,132 +149,127 @@ export default function PostcardForm({ lang, disabled = false }) {
       </p>
     ) : null;
 
+  const cls = ['postcard', sent && 'is-sent', status === 'sending' && 'is-sending'].filter(Boolean).join(' ');
+
   return (
-    <form
-      className={sent ? 'postcard is-sent' : 'postcard'}
-      aria-label={t.formLabel}
-      noValidate
-      onSubmit={onSubmit}
-    >
-      {/* Sol yarı: kapanış dizeleri */}
-      <div className="postcard__message">
-        <p className="postcard__lines">
-          {t.lines.map((line, i) => (
-            <span key={i}>{line}</span>
-          ))}
-        </p>
-        <p className="postcard__sign" lang="en">
-          {t.sign}
-        </p>
+    <form className={cls} aria-label={t.formLabel} noValidate onSubmit={onSubmit}>
+      <div className="postcard__letter">
+        {sent ? (
+          <div className="postcard__sent">
+            <p className="postcard__done">{t.done}</p>
+            <p className="postcard__done-sub">{t.doneSub}</p>
+          </div>
+        ) : (
+          <>
+            {/* "Kartım şu adrese gelsin: ____" */}
+            <div className="postcard__field postcard__field--email">
+              <label htmlFor={`${uid}-email`}>{t.emailLead}</label>
+              <input
+                id={`${uid}-email`}
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck="false"
+                maxLength={254}
+                required
+                disabled={locked}
+                value={values.email}
+                onChange={set('email')}
+                aria-label={t.email}
+                aria-invalid={errors.email ? 'true' : undefined}
+                aria-describedby={errors.email ? errorId('email') : undefined}
+              />
+              {errorText('email')}
+            </div>
+
+            {/* "____ şehrinden yazıyorum." / "I'm writing from ____." */}
+            <div className="postcard__field postcard__field--city">
+              <div className="postcard__sentence">
+                {t.cityBefore && <label htmlFor={`${uid}-city`}>{t.cityBefore}</label>}
+                <input
+                  id={`${uid}-city`}
+                  name="city"
+                  type="text"
+                  autoComplete="address-level2"
+                  maxLength={100}
+                  required
+                  disabled={locked}
+                  value={values.city}
+                  onChange={set('city')}
+                  aria-label={t.city}
+                  aria-invalid={errors.city ? 'true' : undefined}
+                  aria-describedby={errors.city ? errorId('city') : undefined}
+                />
+                {t.cityAfter.length > 1 ? (
+                  <label htmlFor={`${uid}-city`}>{t.cityAfter}</label>
+                ) : (
+                  <span aria-hidden="true">{t.cityAfter}</span>
+                )}
+              </div>
+              {errorText('city')}
+            </div>
+          </>
+        )}
       </div>
 
-      <div className="postcard__divider" aria-hidden="true" />
+      {/* Gizli tuzak alanı: insanlar görmez, botlar doldurur. */}
+      <div className="postcard__trap" aria-hidden="true">
+        <label htmlFor={`${uid}-website`}>Website</label>
+        <input
+          id={`${uid}-website`}
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={values.website}
+          onChange={set('website')}
+        />
+      </div>
 
-      {/* Sağ yarı: pul ve adres çizgileri gibi görünen alanlar */}
-      <div className="postcard__address">
-        <div className="postcard__stamp-row">
-          <div className="stamp" role="img" aria-label={t.stampLabel}>
-            <svg viewBox="0 0 40 48" aria-hidden="true">
-              <path d="M7,34 a13,13 0 0 1 26,0" />
-              <path d="M11,34 a9,9 0 0 1 18,0" />
-              <path d="M15,34 a5,5 0 0 1 10,0" />
-              <text x="20" y="43" textAnchor="middle">
-                IRIS
-              </text>
-            </svg>
+      <div className="postcard__foot">
+        {!sent && (
+          <div className="postcard__consent">
+            <input
+              id={`${uid}-consent`}
+              name="consent"
+              type="checkbox"
+              required
+              disabled={locked}
+              checked={values.consent}
+              onChange={set('consent')}
+              aria-invalid={errors.consent ? 'true' : undefined}
+              aria-describedby={errors.consent ? errorId('consent') : undefined}
+            />
+            <label htmlFor={`${uid}-consent`}>
+              {t.consentBefore}
+              <a href={t.privacyUrl} target="_blank" rel="noopener">
+                {t.consentLink}
+              </a>
+              {t.consentAfter}
+            </label>
+            {errorText('consent')}
+            {errorText('form')}
           </div>
-          {sent && <Postmark date={today} />}
-        </div>
-
-        <div className="postcard__field">
-          <label htmlFor={`${uid}-email`}>{t.email}</label>
-          <input
-            id={`${uid}-email`}
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck="false"
-            maxLength={254}
-            required
-            disabled={locked}
-            value={values.email}
-            onChange={set('email')}
-            aria-invalid={errors.email ? 'true' : undefined}
-            aria-describedby={errors.email ? errorId('email') : undefined}
-          />
-          {errorText('email')}
-        </div>
-
-        <div className="postcard__field">
-          <label htmlFor={`${uid}-city`}>{t.city}</label>
-          <input
-            id={`${uid}-city`}
-            name="city"
-            type="text"
-            autoComplete="address-level2"
-            maxLength={100}
-            required
-            disabled={locked}
-            value={values.city}
-            onChange={set('city')}
-            aria-invalid={errors.city ? 'true' : undefined}
-            aria-describedby={errors.city ? errorId('city') : undefined}
-          />
-          {errorText('city')}
-        </div>
-
-        {/* Gizli tuzak alanı: insanlar görmez, botlar doldurur. */}
-        <div className="postcard__trap" aria-hidden="true">
-          <label htmlFor={`${uid}-website`}>Website</label>
-          <input
-            id={`${uid}-website`}
-            name="website"
-            type="text"
-            tabIndex={-1}
-            autoComplete="off"
-            value={values.website}
-            onChange={set('website')}
-          />
-        </div>
-
-        <div className="postcard__consent">
-          <input
-            id={`${uid}-consent`}
-            name="consent"
-            type="checkbox"
-            required
-            disabled={locked}
-            checked={values.consent}
-            onChange={set('consent')}
-            aria-invalid={errors.consent ? 'true' : undefined}
-            aria-describedby={errors.consent ? errorId('consent') : undefined}
-          />
-          <label htmlFor={`${uid}-consent`}>
-            {t.consentBefore}
-            <a href={t.privacyUrl} target="_blank" rel="noopener">
-              {t.consentLink}
-            </a>
-            {t.consentAfter}
-          </label>
-          {errorText('consent')}
-        </div>
+        )}
 
         {sent ? (
-          <p className="postcard__done">{t.done}</p>
+          <div className="seal is-pressed" aria-hidden="true">
+            <WaxSeal />
+          </div>
         ) : (
-          <button className="postcard__submit" type="submit" disabled={locked}>
-            {status === 'sending' ? t.sending : t.submit}
+          <button className="seal postcard__submit" type="submit" disabled={locked}>
+            <WaxSeal />
+            <span className="seal__label">{status === 'sending' ? t.sending : t.submit}</span>
           </button>
         )}
-        {errorText('form')}
-
-        {/* Ekran okuyucu bildirimi: damga vuruldu / hata oluştu */}
-        <p className="postcard__status" role="status" aria-live="polite">
-          {sent ? t.doneStatus : errors.form ? t.errors[errors.form] : ''}
-        </p>
       </div>
+
+      {/* Ekran okuyucu bildirimi: mühür basıldı / hata oluştu */}
+      <p className="postcard__status" role="status" aria-live="polite">
+        {sent ? t.doneStatus : errors.form ? t.errors[errors.form] : ''}
+      </p>
     </form>
   );
 }

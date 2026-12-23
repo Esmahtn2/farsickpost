@@ -843,3 +843,11 @@ body {
     top: 27%;
   }
 }
+
+/* Telefon: açılış sayfasının üst çubuğunda "Giriş yap ya da kayıt ol" iki satıra bölünüp sıkışıyordu. Çubukta dil ve Katıl kalır;
+   giriş bağlantısı sayfanın altındaki alt bilgide durur. */
+@media (max-width: 767px) {
+  .topbar .desk-link {
+    display: none;
+  }
+}

@@ -39,3 +39,11 @@ public/assets/v2/video/dunya-3-kumsal.mp4
 public/assets/v2/video/dunya-3b-kumsal-yakin.mp4
 public/assets/v2/video/dunya-3c-kumsal-yavas.mp4
 public/assets/v2/video/dunya-5-atli.mp4
+
+.vercel
+.env*
+
+# Yardımcı betiklerin ürettiği ekran görüntüleri ve tarayıcı profilleri
+araclar/betikler/prof*/
+araclar/betikler/*.jpg
+araclar/betikler/*.png

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import AmbientSky from './AmbientSky.jsx';
+import SiteFooter from './SiteFooter.jsx';
 import { getSeason, useTheme } from '../lib/theme.js';
 import '../styles/app.css';
 import '../styles/atlas.css';
@@ -132,7 +133,6 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
               ) : (
                 <>
                   {link('/', t.nav.story)}
-                  {link('/gallery', t.nav.gallery)}
                   {link('/login', t.nav.signIn)}
                 </>
               )}
@@ -180,6 +180,7 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
       </header>
 
       <main className="iris-main">{children}</main>
+      {path !== '/print' && <SiteFooter lang={lang} onLang={onLang} onNavigate={onNavigate} user={user} />}
     </div>
   );
 }

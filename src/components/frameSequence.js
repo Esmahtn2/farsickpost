@@ -74,7 +74,11 @@ export function createFrameSequence({ base, count, canvas, onReady }) {
  */
 const JOIN_PUSH = 0.075;
 
-export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, parallel = 6, joins = [], joinSpan = 4 }) {
+/**
+ * keep > 0 (telefon): bellek penceresi. Yalnızca konumun ilerisindeki lookahead ve gerisindeki lookback kare indirilir;
+ * konumdan keep kareden uzaktaki kareler bırakılır (geri gelinirse tarayıcı önbelleğinden yeniden gelir).
+ */
+export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, lookback = 0, keep = 0, parallel = 6, joins = [], joinSpan = 4 }) {
   const context = canvas.getContext('2d');
   const images = new Array(count).fill(null);
   const state = new Uint8Array(count); // 0 yok, 1 iniyor, 2 hazır
@@ -85,6 +89,7 @@ export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, 
   let sized = false;
   let lastKey = '';
   let lastT = 0;
+  let dir = 1; // kaydırma yönü: bellek penceresinde (keep) öncelik bu yöndeki karelerdedir
 
   const nearest = (i) => {
     for (let d = 0; d < count; d++) {
@@ -129,10 +134,12 @@ export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, 
       context.globalAlpha = 1;
       return;
     }
-    const a = nearest(i0);
+    // İki kareyi üst üste karıştırma: kamera hızlı hareket ettiği için karışım çift görüntü ve bulanıklık yapıyordu. En yakın tek kare çizilir, net kalır.
+    const near = pos - i0 >= 0.5 && state[i1] === 2 ? i1 : i0;
+    const b = -1;
+    const a = nearest(near);
     if (a < 0) return;
-    const b = frac > 0 && state[i1] === 2 && state[i0] === 2 ? i1 : -1;
-    const key = `${a}|${b}|${frac}`;
+    const key = `${a}`; // aynı kare yeniden çizilmez
     if (key === lastKey) return;
     lastKey = key;
     context.globalAlpha = 1;
@@ -146,7 +153,17 @@ export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, 
 
   const next = () => {
     // Önce konumun ilerisi (lookahead kare), sonra geri kalanı, en sonda gerisi
+    if (keep > 0 && dir < 0) {
+      // Geriye kaydırılıyor: önce gerideki kareler (lookahead kadar), sonra ilerideki birkaç kare
+      for (let d = 0; d < lookahead; d++) if (target - d >= 0 && state[target - d] === 0) return target - d;
+      for (let d = 1; d <= lookback; d++) if (target + d < count && state[target + d] === 0) return target + d;
+      return -1;
+    }
     for (let d = 0; d < lookahead; d++) if (target + d < count && state[target + d] === 0) return target + d;
+    if (keep > 0) {
+      for (let d = 1; d <= lookback; d++) if (target - d >= 0 && state[target - d] === 0) return target - d;
+      return -1;
+    }
     for (let d = lookahead; d < count; d++) if (target + d < count && state[target + d] === 0) return target + d;
     for (let d = 1; d < count; d++) if (target - d >= 0 && state[target - d] === 0) return target - d;
     return -1;
@@ -161,8 +178,14 @@ export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, 
       inflight += 1;
       const image = new Image();
       image.decoding = 'async';
-      image.onload = () => {
+      const done = () => {
+        if (dead) return;
         inflight -= 1;
+        if (keep > 0 && Math.abs(i - target) > keep) {
+          state[i] = 0; // gelene kadar konum uzaklaştı: tutma
+          pump();
+          return;
+        }
         images[i] = image;
         state[i] = 2;
         if (!sized) {
@@ -174,6 +197,8 @@ export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, 
         redraw();
         pump();
       };
+      // Çizmeden önce çöz: ilk çizimde takılma olmaz.
+      image.onload = () => (image.decode ? image.decode().then(done, done) : done());
       image.onerror = () => {
         // Bir kare gelmezse tüm film ölmez: o kare atlanır, komşusu gösterilir.
         inflight -= 1;
@@ -184,11 +209,25 @@ export function createWorldFilm({ base, count, canvas, onFirst, lookahead = 90, 
     }
   };
 
+  // Bellek penceresi: konumdan uzak kareleri bırak (birleşim kareleri hariç: geçiş onları hep ister).
+  const evict = () => {
+    for (let i = 0; i < count; i++) {
+      if (state[i] !== 2 || Math.abs(i - target) <= keep) continue;
+      if (joins.some((j) => i === j || i === j - 1)) continue;
+      images[i] = null;
+      state[i] = 0;
+    }
+  };
+
   const draw = (t) => {
     lastT = t;
     const prev = target;
     target = Math.max(0, Math.min(count - 1, Math.round(t * (count - 1))));
-    if (started && target !== prev) pump();
+    if (target !== prev) dir = target > prev ? 1 : -1;
+    if (started && target !== prev) {
+      if (keep > 0) evict();
+      pump();
+    }
     redraw();
   };
 

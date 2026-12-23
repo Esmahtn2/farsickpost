@@ -230,5 +230,17 @@ export function createScrollVideo({ clips, container, onFirstFrame, onError }) {
     });
   };
 
-  return { draw, load, destroy, glow, isReady: () => firstShown };
+  /** O an ekranda en görünür olan klip (piksel efekti kaynağı olarak kullanılır). */
+  const current = () => {
+    let best = null;
+    vids.forEach((v) => {
+      if (v.readyState >= 2 && (v._op || 0) > 0 && (!best || v._op >= best._op)) best = v;
+    });
+    return best;
+  };
+
+  /** i. klibin başladığı an, filmin 0-1 ilerlemesi olarak. */
+  const startOf = (i) => (starts[i] || 0) / total;
+
+  return { draw, load, destroy, glow, current, startOf, isReady: () => firstShown };
 }

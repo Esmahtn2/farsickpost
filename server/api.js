@@ -1041,7 +1041,8 @@ export function createAppRouter() {
 
   /* -------------------- Topluluk Galerisi & Temalar -------------------- */
 
-  router.get('/gallery', (req, res) => {
+  // Sergi yalnızca giriş yapmış üyelere açıktır.
+  router.get('/gallery', requireAuth, (req, res) => {
     reconcileExpired(db);
 
     // Gizlilik kuralı: kart yalnızca ALICININ duvarı açıksa sergilenir (not ve fotoğraf alıcıya aittir).

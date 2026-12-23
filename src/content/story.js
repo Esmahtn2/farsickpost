@@ -7,7 +7,7 @@
  * Story.jsx yalnızca bunları okur.
  * ==================================================================== */
 
-export const L = 33; // toplam kaydırma uzunluğu (ekran)
+export const L = 29.95; // toplam kaydırma uzunluğu (ekran)
 
 const A = '/assets/v2';
 
@@ -15,6 +15,12 @@ const A = '/assets/v2';
 export const OPENING_STILL = `${A}/acilis-pelerin.jpg`;
 // Telefon açılışı: aynı resmin dikey tuvali (yolcu ve perde kırpılıp üst kısım uzatıldı). Dikey klip üretilene kadar kaydırmayla solup zarf karelerine açılır.
 export const OPENING_STILL_M = `${A}/acilis-pelerin-m.jpg`;
+
+// İniş: at klibinin son karesinden sonra aşağı kayan uzun görsel (üstte at, ortada ipe uzanan heykeller, en altta zarf).
+// GEÇİCİ görsel: yenisi gelince yalnızca bu satır (dosya, genişlik, yükseklik) değişir.
+// Dört tur tuvalle uzatılıp birleştirildi (en üstte at klibinin gerçek son karesi, en altta siyah zarf). 16:9 ekranda yaklaşık 9,3 ekran boyu.
+// big: 2 kat büyütülüp keskinleştirilmiş kopya (3024x15800), yalnızca geniş ekranlarda yüklenir.
+export const DESCENT = { src: `${A}/inis-mermer-2.jpg`, big: `${A}/inis-mermer-2-2x.jpg`, w: 1512, h: 7900, envelope: { x: 790, y: 7390, top: 7215 } }; // envelope: zarfın görseldeki ortası ve üst kenarı (kaynak piksel); kart buradan yükselir, küller buraya toplanır
 
 export const ASSETS = {
   kolos: { src: `${A}/kolos.jpg`, big: `${A}/kolos-4k.jpg`, w: 3200, h: 1800 },
@@ -30,9 +36,12 @@ export const ASSETS = {
 
 // Kare dizileri: masaüstü ve mobil klasörleri.
 export const FILMS = {
-  // Dünya: zarf, mühür, Iris'in inişi, yolcu, vadi, atlı, yazan kadın (tek parça).
-  // count: seq/world6.json içindeki "count" ile aynı olmalı.
-  world: { base: `${A}/seq/world6`, small: `${A}/seq/world6-s`, count: 269, joins: [64, 143, 190], w: 1280, h: 720 },
+  // Dünya (telefon ve video açılamazsa): masaüstü klip listesiyle aynı zaman çizgisi, 283 kare (saniyede 11):
+  // açılış 0-28, Iris 29-83, yolcu 84-127, yazıcı 128-193, at 194-282 (seq/world7.json). Klip listesi değişirse kareler yeniden çıkarılmalı.
+  // joins: yalnızca pelerin -> Iris (29). Mermer klipler zincirleme olduğu için birleşimleri sürekli; orada bekleme ya da yakınlaşma yok.
+  // phone: telefon için DİKEY kareler (660x1080, 1080p kaynaktan kırpıldı; aynı 283 kare). Odak (MOBILE_FOCUS.world) kareye gömülü:
+  // telefon dar bir şeridi 3,5 kat büyütmek yerine kareyi neredeyse bire bir gösterir. MOBILE_FOCUS.world değişirse kareler yeniden kırpılmalı.
+  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world7m`, w: 660, h: 1080 }, count: 283, joins: [29], w: 1280, h: 720 },
   // Soğuk "Bugün" sahnesinden pelerin savrulur, perde açılır, sıcak pencere görünür.
   perde: { base: `${A}/seq/perde`, small: `${A}/seq/perde-s`, count: 64, w: 1280, h: 720 },
   eller: { base: `${A}/seq/eller-4k`, small: `${A}/seq/eller-s`, count: 72, w: 1280, h: 720 },
@@ -44,60 +53,88 @@ export const FILMS = {
 // dur: klibin süresi (saniye). Telefonda ve video açılamazsa FILMS'teki kareler kullanılır.
 export const VIDEOS = {
   world: [
-    // Açılış: temiz zarf sahnesi mühüre yaklaşır (Iris yok).
-    // Yolcunun pelerini ekranı kaplar, çekilince zarf görünür (perde arkada sabit kalır). Son kare, 1c'nin ilk karesidir.
-    // Toplam film süresi 31,86 sn; T.world bu süreyi 21 ekrana yayar. Klip eklenir ya da kısaltılırsa T.verse*, T.ribbon1 ve STORY_STOPS yeniden hizalanmalı.
-    { src: `${A}/video/acilis-pelerin-zarf.mp4`, dur: 3.6 },
-    { src: `${A}/video/dunya-1c-zarf-muhur.mp4`, dur: 4.47, soft: true },
-    // Iris ve mektup tek klip: Iris mektubu bırakır, mektup denizden kumsala iner, yolcu yakalar (2b kaldırıldı,
-    // aradaki birleşim kesik gibi duruyordu). Başlangıç kurdele ve parlamayla örtülü.
-    { src: `${A}/video/dunya-3d-mektup-iner.mp4`, dur: 10.03 },
-    // 3d'nin son karesi ile 4b'nin 4,1. saniyesi aynı kumsal sahnesi: yolcu yürümeye devam eder, ova sahnenin içinde açılır (soft: bulanıklık yok).
-    // 4b'nin ilk 4,1 saniyesinde Iris hâlâ kumda duruyor; Iris yalnızca ilk sahnede olsun diye kesilir.
-    { src: `${A}/video/dunya-4-topraklar.mp4`, dur: 5.93, from: 4.1, fade: 0.25, soft: true },
-    // Atlı (1080p sürüm). Klibin 0,7 sn'si yolcunun kaldığı manzaradır (soft); atlı sağdan gelip sola doğru geçer.
-    // Klipte at 4,0 ile 4,9 sn arasında dönüp sağa gider; o kısım atlanır, atlı hep aynı yöne (sola) gider.
-    { src: `${A}/video/dunya-5b-atli-1080.mp4`, dur: 3.3, from: 0.7, fade: 0.35, soft: true },
-    // Atlı sol kenarda uzaklaşır, yazan kadın görünür.
-    { src: `${A}/video/dunya-5b-atli-1080.mp4`, dur: 4.53, from: 5.5, fade: 0.5 },
+    // Açılış: yolcu perdenin önünde dönüp pelerinini kameraya savurur. Klip yalnızca pelerin ekranı kaplayana kadar (2,55 sn) oynar;
+    // devamındaki yağlıboya dev zarf ve mühür sahnesi (dunya-1c) akıştan çıkarıldı. Pelerin ekranı kaplamışken mermer Iris'e geçilir.
+    // Toplam film süresi 25,65 sn; T.world bunu 16,9 ekrana yayar (saniyesi 0,659 ekran). Klip eklenir ya da kısaltılırsa T.verse* ve STORY_STOPS yeniden hizalanmalı.
+    { src: `${A}/video/acilis-pelerin-zarf.mp4`, dur: 2.55 },
+    // Mermer klipler arasında çapraz geçiş yok (fade 0,02 sn): iki kare neredeyse aynı olduğu için uzun geçiş kenarlarda çift görüntü (hale) yapıyordu.
+    // Buradan sonrası mermer film (1080p). Klipler zincirleme üretildi: her klibin ilk karesi bir öncekinin kullanılan son karesi.
+    // Iris kaidede, kamera ip boyunca dalar. Yalnızca ilk 5 sn kullanılır. Açılışla birleşim: pelerin ortadan yırtılıp açılır (TEAR).
+    // Açılışla birleşim sert kesmedir (fade 0,02, soft): kesme TEAR tuvalinin altında olur, Iris baştan sona net kalır.
+    { src: `${A}/video/mermer-1-iris.mp4`, dur: 5.0, fade: 0.02, soft: true },
+    // Kamera yolcuya varır (Iris klibinin 5. saniyesindeki kareden başlar).
+    { src: `${A}/video/mermer-2-yolcu.mp4`, dur: 4.03, fade: 0.02, soft: true },
+    // Mum ışığında mektubunu mühürleyen yazıcı.
+    { src: `${A}/video/mermer-3-yazici.mp4`, dur: 6.03, fade: 0.02, soft: true },
+    // Kızıl gökte şaha kalkmış at ve ulak; kamera tam tur atar, arkadan bakışla biter.
+    { src: `${A}/video/mermer-4-at.mp4`, dur: 8.04, fade: 0.02, soft: true },
   ],
-  perde: [{ src: `${A}/video/perde.mp4`, dur: 8.04 }],
+  perde: [], // eski yağlıboya son (perde) yeni akışta yok
 };
 
 // Telefon için dikey (9:16, 1080x1920) klipler: public/assets/v2/video/m/ altına konunca buraya
 // VIDEOS ile aynı biçimde ({ src, dur, from? }) eklenir. Boşken telefon kare dizisini kullanır.
-export const VIDEOS_MOBILE = { world: [], perde: [] };
+// Pelerin -> Iris geçişi (yalnızca masaüstü video): açılış klibinin kesildiği andaki (2,55 sn) karesi bir tuvale alınır,
+// kumaş ortadan yırtılıp iki yana açılır, yırtığın kenarı piksel tozuna dağılır. span: yırtığın yayıldığı kaydırma (ekran).
+// Açılış klibinin dur değeri değişirse bu kare de aynı saniyeden yeniden alınmalı.
+export const TEAR = { src: `${A}/acilis-pelerin-yirtik.jpg`, span: 0.8 };
+
+export const VIDEOS_MOBILE ={ world: [], perde: [] };
 export const VIDEO_MOBILE_SIZE = { w: 1080, h: 1920 };
+
+/**
+ * Dünya filminin zaman eğrisi: [doğrusal konum (film saniyesi), gösterilen film saniyesi] kontrol noktaları, arası doğrusal.
+ * Listelenen aralığın dışında film birebir akar. Yazıcı klibi film 11,58 – 17,61 sn arasındadır (klip saniyesi = film - 11,58):
+ * 0,9 – 1,6. saniyeleri neredeyse siyah (mum yeni yanıyor), o bölüm hızlı geçer; kazanılan kaydırma mum ışığındaki geniş plana
+ * (1,6 – 3,3 sn: yazıcı masada, çevresi koyu duvar; dize burada okunur) verilir. Klibin başı ve sonu yerinde durur.
+ * Kaydırma karşılıkları (ekran): 7,83 · 8,30 · 8,50 · 10,20 · 11,80. Boş dizi: eğri yok.
+ */
+export const WORLD_TIME = [
+  [11.58, 11.58],
+  [12.293, 12.48],
+  [12.597, 13.18],
+  [15.177, 14.88],
+  [17.61, 17.61],
+];
 
 // Zamanlama (ekran). [başlangıç, bitiş]
 export const T = {
   title: [0.35, 1.0], // başlık söner
-  world: [0.2, 21.2], // dünya filmi: kare 0 -> son kare
-  verse0: [5.4, 6.4, 7.8], // [yazılmaya başla, yazıldı, sol]
-  verse1: [8.0, 9.6, 11.2],
-  verse2: [12.5, 13.8, 15.2],
-  verse3a: [16.0, 17.5, 19.4], // "Dağları aştı zarflar..."
-  verse3b: [17.8, 18.8, 19.6], // "...birbirine değdiler"
-  hands: [20.6, 21.4], // Eller filmi ortadan yumuşak bir daireyle açılır, dünya yaklaşıp bulanıklaşır
-  ribbon1: [5.02, 6.02], // açılış ile Iris arasındaki kesmeyi gizleyen kurdele ve parlama
-  handsFilm: [21.4, 24.2], // el filmi kareleri
-  today: [24.2, 26.2], // Bugün: soğuk, hızlı
-  verse4: [24.6, 25.7, 26.4],
-  perde: [26.2, 29.2], // pelerin savrulur, perde açılır
-  davetFilm: [29.2, 32.0], // pencere, yazan el
-  verse5: [29.5, 31.1, 31.6],
-  card: [31.8, 32.8], // kart gelir
-  ready: 32.5, // form kullanılabilir (#join burada)
+  world: [0.2, 17.1], // dünya filmi: kare 0 -> son kare
+  // Klip başlangıçları (ekran): Iris 1,88 · yolcu 5,17 · yazıcı 7,83 · at 11,80 · son 17,1
+  // ribbon1 (gökkuşağı kurdelesi ve krem ışık) kaldırıldı: zarf sahnesi artık telefonda da yok. Geri istenirse ribbon1: [başla, bit] eklenir.
+  verse0: [3.6, 4.3, 5.0], // [yazılmaya başla, yazıldı, sol] Iris: heykelin yakın planı bitince, ip dalışının koyu zemininde yazılır (heykelin üstüne binmez)
+  verse1: [6.0, 6.8, 7.4], // yolcu: yolcu ekrana girince başlar, yazıcıya kesmeden (7,83) önce sönmüş olur
+  verse2: [8.6, 9.25, 9.95], // yazıcı, mühür: mum ışığındaki geniş planda (WORLD_TIME ile 8,5 – 10,2), sol üstteki koyu duvarda; eller yakın planı parlak, orada dize yok
+  verse3a: [13.3, 14.2, 16.2], // ulak: at ekrana gelince (13,4) başlar
+  verse3b: [14.2, 15.0, 16.3],
+  // İniş: görsel at klibinin son karesinin üstüne biner (ilk 0,5 ekran), hemen ardından aşağı kayar ve zarfta durur.
+  inis: [16.95, 27.95],
+  // İnişteki üç beyit, T.inis[0]'a göre: heykeller +1,3 · karanlık +5,6 · davet +8,6. inis değişirse birlikte kaydırılmalı.
+  verse4: [18.25, 19.2, 21.6], // "Çağlar boyu bir habere uzandı eller…" inişin aydınlık, heykelli bölümünde
+  verse6: [22.5, 23.4, 25.0], // "Şimdi söz yollanır…" son heykellerle zarf arasındaki karanlıkta
+  // Davet iki ayrı satır: ilki zarf yaklaşırken, ikincisi zarf ekrandayken yazılır.
+  verse5a: [25.5, 26.2, 27.7],
+  verse5b: [26.2, 27.0, 27.7],
+  card: [28.2, 29.7], // kart zarfın arkasından yükselir, zarf aşağı çekilir, zemin siyaha döner
+  ready: 29.5, // form kullanılabilir (#join burada)
+  // hands, handsFilm, today, perde, davetFilm: eski yağlıboya son. Bu anahtarlar yokken Story.jsx o sahneleri kurmaz ve yüklemez.
 };
 
+// Sahnenin üstünde beliren dev bölüm yazısı (Haberci, Yolcu…). false yapılırsa bölüm adı yalnızca üstteki akış çubuğunda görünür.
+export const CHAPTER_WORDS = false;
+
+// Duraklar klibin başında değil, yeni sahne ekranda göründüğünde başlar (kliplerin ilk kareleri önceki sahnedir).
+// wordLen (isteğe bağlı): dev bölüm yazısının tam göründüğü süre (ekran). Iris'te kısa: kamera heykele yaklaşmadan silinir.
 // Akış çubuğunun durakları: L'ye bölünerek bölümün yüzdesine çevrilir.
 export const STORY_STOPS = [
   { id: 'sky', numeral: 'I', selector: '.story', startAt: 0, targetAt: 0 },
-  { id: 'descent', numeral: 'II', selector: '.story', startAt: 5.3 / L, targetAt: 7.6 / L },
-  { id: 'earth', numeral: 'III', selector: '.story', startAt: 12.5 / L, targetAt: 14.0 / L },
-  { id: 'road', numeral: 'IV', selector: '.story', startAt: 15.7 / L, targetAt: 17.8 / L },
-  { id: 'invitation', numeral: 'V', selector: '.story', startAt: 26.2 / L, targetAt: 29.5 / L },
-  { id: 'postcard', numeral: '✦', selector: '.story', startAt: 32.4 / L, targetAt: 32.7 / L, anchor: '#join' },
+  { id: 'iris', numeral: 'II', selector: '.story', startAt: 2.3 / L, targetAt: 3.3 / L, wordLen: 0.45 },
+  { id: 'traveller', numeral: 'III', selector: '.story', startAt: 6.0 / L, targetAt: 6.8 / L },
+  { id: 'seal', numeral: 'IV', selector: '.story', startAt: 8.5 / L, targetAt: 9.4 / L },
+  { id: 'courier', numeral: 'V', selector: '.story', startAt: 13.3 / L, targetAt: 14.2 / L },
+  { id: 'invitation', numeral: 'VI', selector: '.story', startAt: 17.5 / L, targetAt: 24.9 / L },
+  { id: 'postcard', numeral: '✦', selector: '.story', startAt: 29.3 / L, targetAt: 29.55 / L, anchor: '#join' },
 ];
 
 /**
@@ -105,11 +142,10 @@ export const STORY_STOPS = [
  * anahtarları: odak, görüntünün ekran ortasına gelen yatay noktasıdır. (world6 kareleri bitince ayarlanır.)
  */
 export const MOBILE_FOCUS = {
-  world: [
-    [0, 0.6], [0.11, 0.52], [0.22, 0.5], [0.25, 0.4], [0.3, 0.5], [0.37, 0.53], [0.466, 0.55],
-    [0.53, 0.48], [0.56, 0.5], [0.615, 0.47], [0.69, 0.57], [0.727, 0.45], [0.8, 0.47],
-    [0.877, 0.5], [0.95, 0.5], [1, 0.45],
-  ],
+  // world7 (mermer film). Telefon karenin yalnızca dar bir dikey şeridini görür; odak konuyu izler:
+  // yolcu ve perde (0,66) · pelerin (0,6) · Iris (0,52) · ipi tutan el ve ip (0,6) · ip dalışı (0,5-0,55) · yolcu (0,5)
+  // yazıcı: mum ile yüz arası (0,42), sonra mühür (0,5) · at önce sağda (0,6), sonra ortada (0,5; iniş görseli de ortadan başlar).
+  world: [[0, 0.66], [0.075, 0.6], [0.103, 0.52], [0.15, 0.52], [0.185, 0.6], [0.225, 0.62], [0.26, 0.5], [0.3, 0.55], [0.37, 0.52], [0.44, 0.5], [0.52, 0.42], [0.59, 0.5], [0.74, 0.5], [0.777, 0.6], [0.85, 0.53], [0.92, 0.5], [1, 0.5]],
   eller: [[0, 0.62], [0.5, 0.5], [1, 0.4]],
   davet: [[0, 0.5], [0.7, 0.55], [1, 0.72]],
 };
