@@ -39,16 +39,17 @@ export const FILMS = {
   // Dünya (telefon ve video açılamazsa): masaüstü klip listesiyle aynı zaman çizgisi, 283 kare (saniyede 11):
   // açılış 0-28, Iris 29-83, yolcu 84-127, yazıcı 128-193, at 194-282 (seq/world7.json). Klip listesi değişirse kareler yeniden çıkarılmalı.
   // joins: yalnızca pelerin -> Iris (29). Mermer klipler zincirleme olduğu için birleşimleri sürekli; orada bekleme ya da yakınlaşma yok.
+  // desk: bilgisayar kareleri (1600x900, saniyede 20; aynı zaman çizgisi, seq/world8.json). join: pelerin -> Iris kesmesinin ilk karesi.
   // phone: telefon için DİKEY kareler (660x1080, 1080p kaynaktan kırpıldı; aynı 283 kare). Odak (MOBILE_FOCUS.world) kareye gömülü:
   // telefon dar bir şeridi 3,5 kat büyütmek yerine kareyi neredeyse bire bir gösterir. MOBILE_FOCUS.world değişirse kareler yeniden kırpılmalı.
-  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world7m`, w: 660, h: 1080 }, count: 283, joins: [29], w: 1280, h: 720 },
+  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world7m`, w: 660, h: 1080, count: 283, join: 29 }, desk: { base: `${A}/seq/world8`, w: 1600, h: 900, count: 513, join: 51 }, count: 283, joins: [29], w: 1280, h: 720 },
   // Soğuk "Bugün" sahnesinden pelerin savrulur, perde açılır, sıcak pencere görünür.
   perde: { base: `${A}/seq/perde`, small: `${A}/seq/perde-s`, count: 64, w: 1280, h: 720 },
   eller: { base: `${A}/seq/eller-4k`, small: `${A}/seq/eller-s`, count: 72, w: 1280, h: 720 },
   davet: { base: `${A}/seq/davet-4k`, small: `${A}/seq/davet-s`, count: 60, w: 1280, h: 720 },
 };
 
-// Masaüstünde kare dizisi yerine gerçek video oynatılır (kaydırmaya bağlı).
+// Dünya filminin KAYNAK klipleri: seq/world7m ve seq/world8 kareleri bunlardan çıkarılır, sitede video olarak oynatılmaz. Süreleri zaman eğrisi için kullanılır.
 // Klipler arka arkaya bağlanır; her klibin ilk karesi bir öncekinin son karesidir.
 // dur: klibin süresi (saniye). Telefonda ve video açılamazsa FILMS'teki kareler kullanılır.
 export const VIDEOS = {

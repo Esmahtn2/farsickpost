@@ -2,8 +2,7 @@ import { useId, useState } from 'react';
 import { postcard } from '../content/postcard.js';
 import '../styles/postcard.css';
 
-// Gönderim adresi: statik barındırmada VITE_FORM_ENDPOINT (ör. Formspree),
-// tanımlı değilse yerleşik Express sunucusunun /api/waitlist uç noktası.
+// Gönderim adresi: sitenin kendi /api/waitlist ucu (server/waitlist.js, PostgreSQL). Başka bir adres gerekirse VITE_FORM_ENDPOINT.
 const ENDPOINT = (import.meta.env.VITE_FORM_ENDPOINT || '/api/waitlist').trim();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

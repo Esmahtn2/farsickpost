@@ -5,6 +5,7 @@ import VerseBlock from './VerseBlock.jsx';
 import GrainOverlay from './GrainOverlay.jsx';
 import PostcardForm from './PostcardForm.jsx';
 import { createFrameSequence, createWorldFilm } from './frameSequence.js';
+import { createFilmPlayer } from './filmPlayer.js';
 import StoryOrnaments, { routeSlope, routeY } from './StoryOrnaments.jsx';
 import { createScrollVideo } from './scrollVideo.js';
 import { createDust, createEmbers, createPixelate, createTear } from './storyFx.js';
@@ -56,6 +57,14 @@ function titleWords(text) {
 }
 /** Eski yağlıboya son (eller, bugün, perde, davet, kod ipi): T.hands tanımlı değilse kurulmaz, yüklenmez. */
 const OLD = Boolean(T.hands);
+
+/** CSS değişkenini yalnızca değeri değiştiyse yazar (aynı değeri yazmak bile alt ağacın stilini yeniden hesaplatır). */
+function put(node, name, value) {
+  const cache = node._put || (node._put = {});
+  if (cache[name] === value) return;
+  cache[name] = value;
+  node.style.setProperty(name, value);
+}
 
 /** Dünya filminin toplam süresi (sn) ve zaman eğrisi (story.js WORLD_TIME): doğrusal film konumu (0..1) -> gösterilen konum (0..1). */
 const WORLD_DUR = VIDEOS.world.reduce((a, c) => a + c.dur, 0);
@@ -129,7 +138,7 @@ function depth(el, z, filter) {
   const zs = z.toFixed(4);
   if (el._z !== zs) {
     el._z = zs;
-    el.style.setProperty('--z', zs);
+    put(el, '--z', zs);
   }
   const f = filter || 'none';
   if (el._f !== f) {
@@ -236,6 +245,7 @@ function StoryPinned({ verses, ui, lang }) {
     let pTarget = 0; // kaydırma çubuğunun gerçek konumu
     let trigger = null;
     const films = {};
+    const shots = [...root.querySelectorAll('.shot')];
     const lastT = { world: 0, perde: 0, eller: 0, davet: 0 };
     const dust = createDust(el.dust);
     const embers = el.embers ? createEmbers(el.embers) : null;
@@ -248,7 +258,6 @@ function StoryPinned({ verses, ui, lang }) {
         ? createTear(el.tear, `${tearPhone.base}/${String(FILMS.world.joins[0] - 1).padStart(3, '0')}.webp`, { w: tearPhone.w, h: tearPhone.h, cell: 6 })
         : createTear(el.tear, TEAR.src);
     const pixelate = createPixelate(el.pixel);
-    const dustClip = VIDEOS.world.findIndex((c) => c.cut === 'dust');
 
     /* ----- film kareleri ----- */
     const bootFilm = (key, canvas, still) => {
@@ -286,13 +295,25 @@ function StoryPinned({ verses, ui, lang }) {
       films[key] = seq;
       return seq;
     };
-    const world = bootLongFilm('world', el.worldCanvas, el.worldStill);
+    // Dünya filmi: bilgisayarda da telefonda da kare dizisi (filmPlayer). Video kullanılmaz: geri kaydırırken
+    // <video> her adımda yeniden sarılıyor ve donuyordu.
+    const worldSpec = mobileQuery.matches ? FILMS.world.phone : FILMS.world.desk;
+    const world = createFilmPlayer({
+      base: worldSpec.base,
+      count: worldSpec.count,
+      canvas: el.worldCanvas,
+      ...(mobileQuery.matches ? { ahead: 14, behind: 6, downloads: 6, decodes: 2 } : {}),
+      onFirst: () => {
+        el.worldCanvas.classList.add('is-ready');
+        if (el.worldStill) el.worldStill.style.visibility = 'hidden';
+      },
+    });
+    films.world = world;
+    world.load();
     const perde = OLD ? bootLongFilm('perde', el.perdeCanvas, null) : null;
     const eller = OLD ? bootFilm('eller', el.ellerCanvas, el.ellerStill) : null;
     const davet = OLD ? bootFilm('davet', el.davetCanvas, el.davetStill) : null;
 
-    // Masaüstü: gerçek video (akıcı, tam kalite). Telefon: kare dizisi.
-    // Video açılamazsa o film kare dizisine döner.
     const modes = { world: 'frames', perde: 'frames' };
     const videos = {};
     const toFrames = (key, film) => {
@@ -302,23 +323,8 @@ function StoryPinned({ verses, ui, lang }) {
       film.load();
       render();
     };
-    // Telefonda yalnızca dikey (VIDEOS_MOBILE) klipler varsa video; yoksa kare dizisi.
     const clipsFor = (key) => (mobileQuery.matches ? VIDEOS_MOBILE[key] : VIDEOS[key]) || [];
     const canVideo = typeof HTMLVideoElement !== 'undefined';
-    if (canVideo && clipsFor('world').length > 0) {
-      modes.world = 'video';
-      videos.world = createScrollVideo({
-        clips: clipsFor('world'),
-        container: el.worldWrap,
-        onFirstFrame: () => {
-          if (el.worldStill) el.worldStill.style.visibility = 'hidden';
-        },
-        onError: () => toFrames('world', world),
-      });
-      videos.world.load();
-    } else {
-      world.load();
-    }
     if (OLD && canVideo && clipsFor('perde').length > 0) {
       modes.perde = 'video';
       videos.perde = createScrollVideo({
@@ -433,7 +439,7 @@ function StoryPinned({ verses, ui, lang }) {
       if (el.orn) {
         const d = seg(p, 0.3, 3.2);
         const fade = 1 - seg(p, T.card[0] - 0.7, T.card[0] - 0.1);
-        el.orn.style.setProperty('--d', d.toFixed(3));
+        put(el.orn, '--d', d.toFixed(3));
         el.orn.style.opacity = d > 0.001 ? fade.toFixed(3) : '0';
         const rp = seg(p, 0.4, T.card[0] - 0.8);
         el.ornWalked.style.strokeDasharray = `${rp.toFixed(4)} 1`;
@@ -447,7 +453,7 @@ function StoryPinned({ verses, ui, lang }) {
         const ropeFade = 1 - seg(p, T.card[0] - 0.7, T.card[0] - 0.1);
         el.rope.style.opacity = ropeFade.toFixed(3);
         setVis(el.rope, ropeFade > 0.001);
-        el.rope.style.setProperty('--ry', `${(p * 150).toFixed(1)}px`);
+        put(el.rope, '--ry', `${(p * 150).toFixed(1)}px`);
         const tagY = lerp(0.2, 0.8, clamp(p / (T.card[0] - 0.8)));
         const sway = Math.sin(p * 2.4) * 4;
         el.ropeTag.style.transform = `translateY(${(tagY * vh).toFixed(1)}px) rotate(${sway.toFixed(2)}deg)`;
@@ -484,7 +490,7 @@ function StoryPinned({ verses, ui, lang }) {
         h.style.opacity = String(1 - ease(heroFade));
         setVis(h, heroFade < 1);
       }
-      el.title.style.setProperty('--tt', ease(titleOut).toFixed(3));
+      put(el.title, '--tt', ease(titleOut).toFixed(3));
 
       // Bölüm yazısı: bölümün başında dev, ince çizgili bir başlık belirip siliniyor
       let chapterOn = null;
@@ -508,7 +514,7 @@ function StoryPinned({ verses, ui, lang }) {
           const out = seg(p, t0 + hold, t0 + hold + 0.5);
           const vis = ease(inn) * (1 - ease(out));
           el.chapter.style.opacity = vis.toFixed(3);
-          el.chapter.style.setProperty('--cx', `${((1 - inn) * 60 - out * 40).toFixed(1)}px`);
+          put(el.chapter, '--cx', `${((1 - inn) * 60 - out * 40).toFixed(1)}px`);
           setVis(el.chapter, vis > 0.01);
         } else {
           el.chapter.style.opacity = '0';
@@ -520,12 +526,12 @@ function StoryPinned({ verses, ui, lang }) {
       // Açılış -> Iris: kurdele ekranı bir fırça darbesi gibi geçer, arkasından ışık boyar;
       // kesme ışığın altında olur, ardından ışık soldan sağa çekilip Iris'i açar.
       // Telefonda (kare dizisi) kesme biraz daha geç bir karede: pencere o kareye kaydırılır.
-      const rShift = modes.world === 'frames' && FILMS.world.joins?.length
+      const rShift = T.ribbon1 && FILMS.world.joins?.length
         ? T.world[0] + (FILMS.world.joins[0] / (FILMS.world.count - 1)) * (T.world[1] - T.world[0]) - RIBBON_CUT
         : 0;
       // Masaüstünde (video) açılış pelerinin altında doğrudan mermer Iris'e geçer: kurdele ve ışık yalnızca telefondaki eski kare dizisinde.
       // Telefonda da (world7 kare dizisi) zarf sahnesi yok: T.ribbon1 tanımlı değilken kurdele ve ışık hiç çıkmaz; pelerin -> Iris geçişini kare dizisinin birleşimi (joins[0]) yapar.
-      const x1 = modes.world === 'video' || !T.ribbon1 ? 0 : seg(p, T.ribbon1[0] + rShift, T.ribbon1[1] + rShift);
+      const x1 = !T.ribbon1 ? 0 : seg(p, T.ribbon1[0] + rShift, T.ribbon1[1] + rShift);
       const RIB = 0.42; // kurdelenin ekranı geçtiği pay (x1 cinsinden)
       if (el.ribbon) {
         const on = x1 > 0.001 && x1 < RIB + 0.06;
@@ -546,8 +552,8 @@ function StoryPinned({ verses, ui, lang }) {
         const op = x1 > 0.001 && x1 < 0.999 ? 0.9 * (1 - seg(x1, 0.74, 0.84)) : 0;
         el.flash.style.opacity = op.toFixed(3);
         if (op > 0) {
-          el.flash.style.setProperty('--wa', `${wa.toFixed(1)}%`);
-          el.flash.style.setProperty('--wb', `${wb.toFixed(1)}%`);
+          put(el.flash, '--wa', `${wa.toFixed(1)}%`);
+          put(el.flash, '--wb', `${wb.toFixed(1)}%`);
         }
       }
 
@@ -555,8 +561,7 @@ function StoryPinned({ verses, ui, lang }) {
       // Zaman eğrisi (WORLD_TIME): yazıcı klibinin karanlık girişi hızlı geçer. Video ve kare dizisinde aynı eğri.
       const wt = warpWorld(seg(p, ...T.world));
       lastT.world = wt;
-      if (modes.world === 'video') videos.world.draw(wt);
-      else world.draw(wt);
+      world.draw(wt);
       focusFilm('world', wt);
 
       // Pelerin -> Iris (masaüstü video): kesmeden hemen önce açılış klibinin son karesi tuvale biner (video ile aynı kare),
@@ -566,9 +571,8 @@ function StoryPinned({ verses, ui, lang }) {
         let tt = 1;
         let pc = null; // kesmenin kaydırma konumu
         if (tear.ready()) {
-          if (modes.world === 'video' && videos.world && !g.mobile) pc = T.world[0] + videos.world.startOf(1) * (T.world[1] - T.world[0]);
-          // Telefon kare dizisi: en yakın kare çizildiği için kesme, birleşim karesinin yarım kare öncesindedir.
-          else if (tearPhone && g.baked.world && modes.world === 'frames') pc = T.world[0] + ((FILMS.world.joins[0] - 0.5) / (FILMS.world.count - 1)) * (T.world[1] - T.world[0]);
+          // En yakın kare çizildiği için kesme, birleşim karesinin yarım kare öncesindedir.
+          pc = T.world[0] + ((worldSpec.join - 0.5) / (worldSpec.count - 1)) * (T.world[1] - T.world[0]);
         }
         if (pc !== null) {
           ta = seg(p, pc - 0.05, pc - 0.005);
@@ -587,8 +591,7 @@ function StoryPinned({ verses, ui, lang }) {
       {
         const span = T.world[1] - T.world[0];
         let at = -1;
-        if (modes.world === 'video' && dustClip > 0 && videos.world) at = T.world[0] + videos.world.startOf(dustClip) * span;
-        else if (modes.world === 'frames' && FILMS.world.joins?.[2] != null) at = T.world[0] + (FILMS.world.joins[2] / (FILMS.world.count - 1)) * span;
+        if (FILMS.world.joins?.[2] != null) at = T.world[0] + (FILMS.world.joins[2] / (FILMS.world.count - 1)) * span;
         const dc = at < 0 ? 0 : p < at ? ease(seg(p, at - 0.55, at - 0.07)) : 1 - ease(seg(p, at + 0.07, at + 0.55));
         setVis(el.dust, dc > 0.001);
         if (dc > 0.001) dust.draw(dc);
@@ -698,8 +701,7 @@ function StoryPinned({ verses, ui, lang }) {
 
       // Klip birleşimlerinde sıcak ışık sızıntısı: dünya filmi bildirir (video ya da kare dizisi)
       if (el.leak) {
-        const film = modes.world === 'video' ? videos.world : world;
-        const gl = p < (OLD ? T.hands[1] : T.inis[0]) ? film.glow?.() || 0 : 0;
+        const gl = p < (OLD ? T.hands[1] : T.inis[0]) ? world.glow() : 0;
         el.leak.style.opacity = (gl * 0.8).toFixed(3);
         setVis(el.leak, gl > 0.005);
       }
@@ -709,7 +711,7 @@ function StoryPinned({ verses, ui, lang }) {
       // Kart yükselirken zarf aşağı çekilir ve zemin siyaha döner; sonunda kart ortada, tamamen açıktır.
       const ct = seg(p, ...T.card);
       if (T.inis && DESCENT.envelope) {
-        const cardH = el.card.offsetHeight || vh * 0.7;
+        const cardH = (ct > 0 && el.card.offsetHeight) || vh * 0.7; // kart gizliyken ölçü okunmaz (her karede yerleşim hesabı yaptırır)
         const line0 = clamp(DESCENT.envelope.top * (g.inisScale || 1) - (g.inisTravel || 0), vh * 0.18, vh * 0.86); // zarfın üst kenarı (iniş bittiğinde)
         const line = line0 + ease(seg(ct, 0, 0.9)) * vh * CARD_SINK;
         const rise = ease(seg(ct, 0.04, 0.82));
@@ -739,7 +741,7 @@ function StoryPinned({ verses, ui, lang }) {
       const scrim = (1 - ember.amt).toFixed(2);
       if (el.stage._scrim !== scrim) {
         el.stage._scrim = scrim;
-        el.stage.style.setProperty('--scrim', scrim);
+        put(el.stage, '--scrim', scrim);
       }
       // Telefon: gölgenin rengi açılıştaki mavi perdede kobalt, mermer film başlayınca (pelerinden sonra) siyaha yakın.
       {
@@ -747,7 +749,7 @@ function StoryPinned({ verses, ui, lang }) {
         const rgb = `${Math.round(lerp(12, 5, sd))}, ${Math.round(lerp(54, 7, sd))}, ${Math.round(lerp(108, 12, sd))}`;
         if (el.stage._scrimRgb !== rgb) {
           el.stage._scrimRgb = rgb;
-          el.stage.style.setProperty('--scrim-rgb', rgb);
+          put(el.stage, '--scrim-rgb', rgb);
         }
       }
       const isReady = p >= T.ready;
@@ -770,7 +772,7 @@ function StoryPinned({ verses, ui, lang }) {
         const op = p < from - 0.05 ? 0 : 1 - seg(p, out, out + 0.4);
         v.block.style.opacity = String(op);
         // Halo yazıdan önce belirmesin: mürekkep açıldıkça yavaşça gelir.
-        v.block.style.setProperty('--halo', (seg(p, from, from + 0.7) * op).toFixed(3));
+        put(v.block, '--halo', (seg(p, from, from + 0.7) * op).toFixed(3));
         setVis(v.block, op > 0.001);
         v.lines.forEach((line, i) => {
           const d = defs.length === n ? defs[i] : defs[0];
@@ -778,7 +780,7 @@ function StoryPinned({ verses, ui, lang }) {
           const b = defs.length === n ? d[1] : lerp(d[0], d[1], (i + 1) / n);
           // Telefon: yazılma iki kat hızlı; dize tam yazılmış hâlde yaklaşık bir ekran kalır.
           const k = g && g.mobile ? 0.5 : 1;
-          line.style.setProperty('--ink', String(seg(p, from + (a - from) * k, from + (b - from) * k) * INK_FULL));
+          put(line, '--ink', String(seg(p, from + (a - from) * k, from + (b - from) * k) * INK_FULL));
         });
       };
       writeBlock('v0', [T.verse0]);
@@ -853,11 +855,16 @@ function StoryPinned({ verses, ui, lang }) {
       tilt += (clamp(vel / 10, -1, 1) - tilt) * 0.08;
       mx += (tmx - mx) * 0.06;
       my += (tmy - my) * 0.06;
-      const st = el.stage.style;
-      st.setProperty('--push', (push * 0.06).toFixed(4));
-      st.setProperty('--tilt', `${(tilt * 0.8).toFixed(3)}deg`);
-      st.setProperty('--mx', mx.toFixed(3));
-      st.setProperty('--my', my.toFixed(3));
+      // Değerler yalnızca film katmanlarına yazılır: sahnenin köküne yazılınca her karede bütün sayfanın stili yeniden hesaplanıyordu.
+      const still = (v2) => (Math.abs(v2) < 0.002 ? 0 : v2);
+      const cam = [(still(push) * 0.06).toFixed(4), `${(still(tilt) * 0.8).toFixed(3)}deg`, still(mx).toFixed(3), still(my).toFixed(3)];
+      for (const shot of shots) {
+        if (shot.style.visibility === 'hidden') continue;
+        put(shot, '--push', cam[0]);
+        put(shot, '--tilt', cam[1]);
+        put(shot, '--mx', cam[2]);
+        put(shot, '--my', cam[3]);
+      }
     };
     gsap.ticker.add(tick);
 

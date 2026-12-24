@@ -33,7 +33,7 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 ## 3. Şu anki durum
 
 - **Hikâye:** boyalı yolcu ve perde, pelerinin yırtılması, mermer Iris, yolcu, mühürleyen yazıcı, kızıl gökte ulak, heykeller arasından iniş, siyah zarf, siyah mektup biçimli katılım kartı.
-- **Masaüstü** birbirine bağlı kliplerle, **telefon** dikey kare dizisiyle (`public/assets/v2/seq/world7m`, 283 kare) çalışır.
+- **Masaüstü** yatay kare dizisiyle (`public/assets/v2/seq/world8`, 513 kare, 1600x900), **telefon** dikey kare dizisiyle (`world7m`, 283 kare) çalışır. İkisini de `src/components/filmPlayer.js` oynatır. `<video>` 24 Aralık 2026'da bırakıldı: geri kaydırırken donuyordu.
 - **Sergi** yalnızca giriş yapanlara açık (sayfa ve `/api/gallery`). `/@kullanıcı` duvarları herkese açık. Kod hazır, çalışan sunucuda denenmedi.
 - **Alt bilgi** hikâyede ve iç sayfalarda var.
 - **Logo** yalnızca yazı: "Iris." ve kırmızı nokta. Dosyalar `marka/` klasöründe.
@@ -55,10 +55,11 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 
 ### Önce: bekleme listesini gerçekten açmak
 
-- [ ] **Katılım formu canlıda hiçbir yere bağlı değil, kayıtlar tutulmuyor.** Bağlanmadan linki yayma. Formspree'de form aç, tam adresini Vercel'de `VITE_FORM_ENDPOINT` ortam değişkenine yaz, yeniden yayınla.
+- [ ] **Form ve gizli panel kodu hazır, veritabanı bağlanmadı.** Bağlanana kadar form hata gösterir, linki yayma. Vercel'de: (1) Storage > Neon ekle, projeye bağla (`DATABASE_URL` gelir); (2) Settings > Environment Variables: `ADMIN_PATH` ve `ADMIN_PASSWORD` (ikisi de en az 12 karakter); (3) yeniden yayınla; (4) deneme kaydı gönder. Panel: `/k/<ADMIN_PATH>`. Kod `server/waitlist.js`, herhangi bir PostgreSQL ve sunucuyla çalışır. Test: `npm test`.
+- [ ] Vercel'de Settings > Git ile `Esmahtn2/farsickpost` bağlanırsa her push kendiliğinden canlıya çıkar.
 - [x] Gizlilik metinleri tamamlandı (23.12.2026), taslak uyarısı kalktı
 - [x] Gizlilik metinlerine veri sorumlusunun adı eklendi
-- [ ] Gizlilik metninde açık adres yok ve metni hukukçu görmedi. Form Formspree dışında bir yere bağlanırsa 5. madde değişmeli.
+- [ ] Gizlilik metninde açık adres yok ve metni hukukçu görmedi. Metin veritabanı olarak Neon'u yazıyor; başka yere taşınırsa 5. madde değişmeli.
 - [x] Site ilk açılışta İngilizce; yalnızca ziyaretçinin seçtiği dil saklanıyor
 - [ ] Forma ülke alanı, otomatik dil kaydı ve kayıt sonrası "arkadaşına gönder" bağlantısı (önerildi, onay bekliyor)
 - [ ] info@sentbyiris.com adresini başka bir hesaptan dene

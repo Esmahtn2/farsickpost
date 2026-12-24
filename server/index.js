@@ -4,11 +4,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAppRouter } from './api.js';
 import { UPLOADS_DIR } from './db.js';
+import { createWaitlistRouter } from './waitlist.js';
+import { getDb } from './waitlistDb.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 
-// .env varsa yükle (FORMSPREE_ID, PORT). Yoksa ortam değişkenleri kullanılır.
+// .env varsa yükle (DATABASE_URL, ADMIN_PATH, ADMIN_PASSWORD, PORT). Yoksa ortam değişkenleri kullanılır.
 const envFile = path.join(ROOT, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
@@ -16,13 +18,6 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 if (process.argv.includes('--production')) process.env.NODE_ENV = 'production';
 
 const PORT = Number(process.env.PORT) || 3001;
-const FORMSPREE_ID = (process.env.FORMSPREE_ID || '').trim();
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
-
-function isValidCity(value) {
-  return value.length >= 2 && value.length <= 100 && !CONTROL_CHAR_RE.test(value);
-}
 
 const app = express();
 app.disable('x-powered-by');
@@ -36,26 +31,8 @@ app.use((req, res, next) => {
   next();
 });
 
-// Basit hız sınırı: IP başına dakikada 5 kayıt denemesi (bellekte tutulur).
-const WINDOW_MS = 60_000;
-const MAX_HITS = 5;
-const hits = new Map();
-function rateLimited(ip) {
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter((time) => now - time < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-  return recent.length > MAX_HITS;
-}
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, times] of hits) {
-    if (times.every((time) => now - time >= WINDOW_MS)) hits.delete(ip);
-  }
-}, WINDOW_MS).unref();
-
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, formConfigured: Boolean(FORMSPREE_ID) });
+  res.json({ ok: true, formConfigured: Boolean(process.env.DATABASE_URL) });
 });
 
 app.use('/api', createAppRouter());
@@ -69,49 +46,8 @@ app.use(
   }),
 );
 
-app.post('/api/waitlist', express.json({ limit: '5kb' }), async (req, res) => {
-  const body = req.body ?? {};
-  const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const city = typeof body.city === 'string' ? body.city.trim() : '';
-  const lang = body.lang === 'en' ? 'en' : 'tr';
-
-  // Bot tuzağı doluysa kaydetmeden başarılı gibi yanıtla.
-  if (body.website) return res.json({ ok: true });
-
-  if (email.length > 254 || !EMAIL_RE.test(email)) return res.status(400).json({ error: 'email' });
-  if (!isValidCity(city)) return res.status(400).json({ error: 'city' });
-  if (body.consent !== true) return res.status(400).json({ error: 'consent' });
-  if (rateLimited(req.ip)) return res.status(429).json({ error: 'rate_limited' });
-
-  if (!FORMSPREE_ID) {
-    console.warn('[waitlist] FORMSPREE_ID tanımlı değil; kayıt alınamadı.');
-    return res.status(503).json({ error: 'not_configured' });
-  }
-
-  // Yalnızca e-posta, şehir, dil ve rıza zamanı iletilir. Sunucuda saklanmaz, loglanmaz.
-  try {
-    const upstream = await fetch(`https://formspree.io/f/${encodeURIComponent(FORMSPREE_ID)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        email,
-        city,
-        lang,
-        consent: 'yes',
-        consentAt: new Date().toISOString(),
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!upstream.ok) {
-      console.error(`[waitlist] Formspree yanıtı: ${upstream.status}`);
-      return res.status(502).json({ error: 'generic' });
-    }
-    return res.json({ ok: true });
-  } catch (err) {
-    console.error(`[waitlist] Formspree'ye ulaşılamadı: ${err.name}`);
-    return res.status(502).json({ error: 'generic' });
-  }
-});
+// Bekleme listesi ve yönetim paneli (PostgreSQL)
+app.use(createWaitlistRouter({ getDb }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));
 
@@ -135,5 +71,5 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, () => {
   console.log(`sentbyiris sunucusu: http://localhost:${PORT}`);
-  if (!FORMSPREE_ID) console.warn('Uyarı: FORMSPREE_ID tanımlı değil, form kayıt toplamayacak.');
+  if (!process.env.DATABASE_URL) console.warn('Uyarı: DATABASE_URL tanımlı değil, form kayıt toplamayacak.');
 });

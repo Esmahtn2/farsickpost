@@ -1,0 +1,63 @@
+# Bu dosya varken Vercel .gitignore'a bakmaz: oradaki kurallar burada da durmalı.
+node_modules/
+dist/
+data/
+.env
+*.log
+
+# --- Üretim malzemesi ve siteye girmeyen büyük dosyalar ---
+gorseller/
+araclar/uretim-kaydi.jsonl
+
+# Kullanılmayan eski film denemeleri (site yalnızca world6, eller-4k/-s, davet-4k/-s, perde/-s kullanır)
+public/assets/v2/seq/world/
+public/assets/v2/seq/world-s/
+public/assets/v2/seq/world2/
+public/assets/v2/seq/world2-s/
+public/assets/v2/seq/world3/
+public/assets/v2/seq/world3-s/
+public/assets/v2/seq/world4/
+public/assets/v2/seq/world4-s/
+public/assets/v2/seq/cloak/
+public/assets/v2/seq/cloak-s/
+public/assets/v2/seq/rider/
+public/assets/v2/seq/rider-s/
+public/assets/v2/seq/muhur/
+public/assets/v2/seq/muhur-s/
+public/assets/v2/seq/eller/
+public/assets/v2/seq/davet/
+public/assets/v2/seq/world.json
+public/assets/v2/seq/world2.json
+public/assets/v2/seq/world3.json
+public/assets/v2/seq/world4.json
+public/assets/v2/seq/cloak.json
+public/assets/v2/seq/rider.json
+
+# Kullanılmayan eski klipler (site dunya-1c, 2b, 3d, 4-topraklar, 5b ve perde klibini kullanır)
+public/assets/v2/video/dunya-1-acilis.mp4
+public/assets/v2/video/dunya-2-gokyuzu.mp4
+public/assets/v2/video/dunya-3-kumsal.mp4
+public/assets/v2/video/dunya-3b-kumsal-yakin.mp4
+public/assets/v2/video/dunya-3c-kumsal-yavas.mp4
+public/assets/v2/video/dunya-5-atli.mp4
+
+.vercel
+.env*
+
+# Yardımcı betiklerin ürettiği ekran görüntüleri ve tarayıcı profilleri
+araclar/betikler/prof*/
+araclar/betikler/*.jpg
+araclar/betikler/*.png
+
+# --- Canlıya gitmesi gerekmeyenler ---
+# Film artık kare dizisinden (world8, world7m) oynar; klipler yalnızca kaynak olarak depoda durur.
+public/assets/v2/video/
+public/assets/v2/seq/world6/
+public/assets/v2/seq/world6-s/
+public/assets/v2/seq/world6.json
+public/assets/v2/seq/world7/
+marka/
+araclar/
+yedek/
+server/test/
+*.md
