@@ -91,6 +91,7 @@ function migrate(db) {
       thank_you_note TEXT NOT NULL DEFAULT '',
       photo_path TEXT,
       sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+      posted_at TEXT,
       stamped_at TEXT,
       expired_at TEXT
     );
@@ -227,6 +228,19 @@ function migrate(db) {
   }
   if (!cardCols.includes('theme_slug')) {
     db.exec("ALTER TABLE cards ADD COLUMN theme_slug TEXT NOT NULL DEFAULT ''");
+  }
+  // Gönderenin "postaladım" dediği an. Boşsa kart çekilmiş ama henüz postalanmamıştır.
+  // Sütun eklenirken eski kartlar çekildikleri gün postalanmış sayılır; yeni 20 gün kuralı onlara işlemez.
+  if (!cardCols.includes('posted_at')) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec('ALTER TABLE cards ADD COLUMN posted_at TEXT');
+      db.exec('UPDATE cards SET posted_at = sent_at');
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
   }
 }
 

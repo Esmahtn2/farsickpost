@@ -3,6 +3,9 @@ import { decryptAddress, generateIrisCode } from './crypto.js';
 import { pickPrompt } from './prompts.js';
 
 // Sent by Iris özgün denge kuralları
+// Çekilen kart bu kadar gün içinde "postaladım" diye işaretlenmezse iptal olur (gönderilmemiş kart).
+export const POST_DAYS = 20;
+// Postalanan kart, postalandığı günden bu kadar gün sonra damgalanmamışsa süresi dolar (kayıp kart).
 export const EXPIRY_DAYS = 60;
 export const INACTIVE_DAYS = 90;
 // Süresi dolan kart, yola çıkışından en çok bu kadar gün sonra damgalanabilir.
@@ -22,14 +25,67 @@ export function slotLimitFor(stampedSentCount) {
   return slots;
 }
 
-/** 60 günü aşmış yolda kartları süresi dolmuş işaretler, 90 gün pasif gerçek hesapları dinlenmeye alır. */
+/**
+ * Gönderenin eşzamanlı yolda kart hakkı: slotLimitFor + iki gönderilmemiş kart kuralı.
+ * Gönderilmemiş kart: süresi dolmuş ve hiç "postaladım" diye işaretlenmemiş kart.
+ * Son damgalanan kartından sonra (ya da hiç damgalanan kartı yokken) 2 veya daha çok kartı
+ * postalanmadan iptal olduysa hak 1'e iner; sonraki bir kartı damgalanınca olağan hak geri gelir.
+ */
+export function slotLimitForSender(db, senderId) {
+  const row = db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM cards WHERE sender_id = ? AND status = 'stamped') AS stamped,
+         (SELECT COUNT(*) FROM cards c
+           WHERE c.sender_id = ? AND c.status = 'expired' AND c.posted_at IS NULL
+             AND (
+               NOT EXISTS (SELECT 1 FROM cards s WHERE s.sender_id = c.sender_id AND s.status = 'stamped')
+               OR COALESCE(c.expired_at, c.sent_at) >
+                  (SELECT MAX(s.stamped_at) FROM cards s WHERE s.sender_id = c.sender_id AND s.status = 'stamped')
+             )) AS strikes`,
+    )
+    .get(senderId, senderId);
+  const limit = slotLimitFor(Number(row?.stamped || 0));
+  return Number(row?.strikes || 0) >= 2 ? Math.min(limit, NEW_MEMBER_SLOTS) : limit;
+}
+
+/**
+ * Süresi dolan yoldaki kartları işaretler, 90 gün pasif gerçek hesapları dinlenmeye alır.
+ *  - Postalanmamış kart, çekildikten POST_DAYS gün sonra iptal olur (gönderilmemiş).
+ *  - Postalanmış kart, postalandıktan EXPIRY_DAYS gün sonra süresi dolmuş sayılır (kayıp).
+ * İki durumda da alıcı, kart başına yalnızca bir kez +1 alma kredisi kazanır; böylece sıradaki
+ * çekim ona yönelir. Gönderenin slotu, kart artık yolda olmadığı için kendiliğinden açılır.
+ */
 export function reconcileExpired(db) {
-  db.prepare(`
-    UPDATE cards
-    SET status = 'expired', expired_at = datetime('now')
-    WHERE status = 'traveling'
-      AND julianday('now') - julianday(sent_at) >= ?
-  `).run(EXPIRY_DAYS);
+  const dueSql = `
+    SELECT c.id, c.recipient_id FROM cards c
+    WHERE c.status = 'traveling'
+      AND (
+        (c.posted_at IS NULL AND julianday('now') - julianday(c.sent_at) >= ?)
+        OR (c.posted_at IS NOT NULL AND julianday('now') - julianday(c.posted_at) >= ?)
+      )`;
+  // Çoğu çağrıda süresi dolan kart yoktur; o zaman yazma kilidi hiç alınmaz.
+  if (db.prepare(`${dueSql} LIMIT 1`).get(POST_DAYS, EXPIRY_DAYS)) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      // Kilit alındıktan sonra yeniden okunur: aynı kart iki kez işlenmez, kredi iki kez verilmez.
+      const due = db.prepare(dueSql).all(POST_DAYS, EXPIRY_DAYS);
+      const expire = db.prepare(
+        "UPDATE cards SET status = 'expired', expired_at = datetime('now') WHERE id = ? AND status = 'traveling'",
+      );
+      // Demo hesaplara kredi yazılmaz.
+      const credit = db.prepare(
+        'UPDATE users SET receive_credits = receive_credits + 1 WHERE id = ? AND is_demo = 0',
+      );
+      for (const card of due) {
+        if (Number(expire.run(card.id).changes) === 1) credit.run(card.recipient_id);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
 
   db.prepare(`
     UPDATE users
@@ -53,8 +109,10 @@ export function isProfileReady(db, user) {
  * Kurallar:
  *  - Kendisi olamaz, alıcı aktif ve adresi kayıtlı olmalı.
  *  - Göndericinin match_scope = 'domestic' ise aynı ülke tercih edilir.
- *  - Son 60 gün içinde aynı kişiye gönderilmiş veya şu an yolda olan çift elenir.
- *  - Karşılıklılık: receive_credits > 0 olan (kartı ulaşmış) kullanıcılar önceliklidir.
+ *  - Daha önce yazılan kişi tekrar çekilmez; gönderene o sırada kartı yolda olan üye de elenir.
+ *  - Karşılıklılık: receive_credits > 0 olan (kartı ulaşmış ya da kendisine yazılan kart
+ *    postalanmadan/ulaşmadan düşmüş) kullanıcılar önceliklidir.
+ *  - Kart "yolda" durumunda ama posted_at boş olarak oluşur: çekildi, henüz postalanmadı.
  */
 export function drawCardFor(db, sender) {
   reconcileExpired(db);
@@ -64,17 +122,11 @@ export function drawCardFor(db, sender) {
   }
 
   const counts = db
-    .prepare(
-      `SELECT
-         SUM(CASE WHEN status = 'traveling' THEN 1 ELSE 0 END) AS traveling,
-         SUM(CASE WHEN status = 'stamped' THEN 1 ELSE 0 END) AS stamped
-       FROM cards WHERE sender_id = ?`,
-    )
+    .prepare("SELECT COUNT(*) AS traveling FROM cards WHERE sender_id = ? AND status = 'traveling'")
     .get(sender.id);
 
   const traveling = Number(counts?.traveling || 0);
-  const stamped = Number(counts?.stamped || 0);
-  const limit = slotLimitFor(stamped);
+  const limit = slotLimitForSender(db, sender.id);
 
   if (traveling >= limit) {
     return { error: 'slot_limit', traveling, limit };
@@ -171,6 +223,8 @@ export function drawCardFor(db, sender) {
       originCountry,
       prompt: { tr: prompt.tr, en: prompt.en },
       sentAt: new Date().toISOString(),
+      postedAt: null,
+      postByDaysLeft: POST_DAYS,
       recipient: {
         handle: chosen.handle,
         displayName: chosen.display_name,
@@ -186,8 +240,35 @@ export function drawCardFor(db, sender) {
 }
 
 /**
+ * Gönderenin "postaladım" işareti: kart yolda ve henüz işaretlenmemişse posted_at şimdi olur.
+ * Yalnızca gönderen işaretleyebilir; başkasına kartın var olduğu da söylenmez (not_found).
+ */
+export function markCardPosted(db, sender, cardId) {
+  reconcileExpired(db);
+
+  const id = Number(cardId);
+  if (!Number.isInteger(id) || id <= 0) return { error: 'not_found' };
+
+  const card = db.prepare('SELECT id, sender_id, status, posted_at FROM cards WHERE id = ?').get(id);
+  if (!card || card.sender_id !== sender.id) return { error: 'not_found' };
+  if (card.status !== 'traveling') return { error: 'not_traveling' };
+  if (card.posted_at) return { error: 'already_posted' };
+
+  const res = db
+    .prepare(
+      "UPDATE cards SET posted_at = datetime('now') WHERE id = ? AND status = 'traveling' AND posted_at IS NULL",
+    )
+    .run(id);
+  if (Number(res.changes) !== 1) return { error: 'already_posted' };
+
+  const row = db.prepare('SELECT posted_at FROM cards WHERE id = ?').get(id);
+  return { posted: { id, postedAt: row.posted_at } };
+}
+
+/**
  * Alıcının gelen kartı İris Kodu ile damgalaması.
  * Kart "stamped" olur, göndericinin slotu açılır ve alıcı havuzunda +1 kredi kazanır.
+ * Gönderen "postaladım" diye işaretlememiş olsa da kart damgalanabilir: ulaştığına göre postalanmıştır.
  */
 export function stampCardFor(db, recipient, { code, note, photoPath }) {
   reconcileExpired(db);
@@ -227,6 +308,7 @@ export function stampCardFor(db, recipient, { code, note, photoPath }) {
           thank_you_note = ?,
           photo_by = CASE WHEN photo_path IS NULL AND ? IS NOT NULL THEN ? ELSE photo_by END,
           photo_path = COALESCE(photo_path, ?),
+          posted_at = COALESCE(posted_at, datetime('now')),
           stamped_at = datetime('now')
       WHERE id = ?
     `).run(cleanNote, photoPath || null, recipient.id, photoPath || null, card.id);

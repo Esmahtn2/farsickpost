@@ -16,9 +16,11 @@ import { getDb, UPLOADS_DIR } from './db.js';
 import {
   drawCardFor,
   EXPIRY_DAYS,
+  POST_DAYS,
   isProfileReady,
   reconcileExpired,
-  slotLimitFor,
+  markCardPosted,
+  slotLimitForSender,
   stampCardFor,
 } from './matching.js';
 import { isMailConfigured, sendStampedEmail } from './mailer.js';
@@ -712,11 +714,13 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
         `SELECT
            (SELECT COUNT(*) FROM cards WHERE sender_id = ? AND status = 'stamped') AS sentStamped,
            (SELECT COUNT(*) FROM cards WHERE recipient_id = ? AND status = 'stamped') AS receivedStamped,
-           (SELECT COUNT(*) FROM cards WHERE recipient_id = ? AND status = 'traveling') AS incomingTraveling`,
+           -- Alıcıya yalnızca sayı söylenir ve yalnızca gönderenin "postaladım" dediği kartlar sayılır.
+           (SELECT COUNT(*) FROM cards
+             WHERE recipient_id = ? AND status = 'traveling' AND posted_at IS NOT NULL) AS incomingTraveling`,
       )
       .get(req.user.id, req.user.id, req.user.id);
 
-    const limit = slotLimitFor(Number(stats.sentStamped || 0));
+    const limit = slotLimitForSender(db, req.user.id);
 
     const traveling = travelingRows.map((row) => ({
       id: row.id,
@@ -725,7 +729,11 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       originCity: row.origin_city || req.user.city,
       originCountry: row.origin_country || req.user.country,
       sentAt: row.sent_at,
-      daysElapsed: daysBetween(row.sent_at),
+      // Postalanmadıysa null; o zaman postByDaysLeft 20 günlük süreden kalan tam gündür.
+      postedAt: row.posted_at || null,
+      postByDaysLeft: row.posted_at ? null : Math.max(0, POST_DAYS - daysBetween(row.sent_at)),
+      // Yoldaki gün sayısı postalandığı günden başlar; postalanmadıysa çekildiği günden.
+      daysElapsed: daysBetween(row.posted_at || row.sent_at),
       expiryDays: EXPIRY_DAYS,
       prompt: { tr: row.prompt_tr, en: row.prompt_en },
       recipient: {
@@ -769,6 +777,15 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       return res.status(code).json(result);
     }
     return res.status(201).json(result);
+  });
+
+  // Gönderen kartı posta kutusuna attığını işaretler.
+  router.post('/cards/:id/posted', requireAuth, (req, res) => {
+    const result = markCardPosted(db, req.user, Number(req.params.id));
+    if (result.error) {
+      return res.status(result.error === 'not_found' ? 404 : 409).json(result);
+    }
+    return res.json({ ok: true, ...result });
   });
 
   /* -------------------- Damgala (Kart Kayıt) -------------------- */
@@ -1366,8 +1383,8 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       }
       const prompt = pickPrompt(crypto.randomInt(0, 100));
       db.prepare(`
-        INSERT INTO cards (code, sender_id, recipient_id, status, prompt_tr, prompt_en, sent_at)
-        VALUES (?, ?, ?, 'traveling', ?, ?, datetime('now', '-4 days'))
+        INSERT INTO cards (code, sender_id, recipient_id, status, prompt_tr, prompt_en, sent_at, posted_at)
+        VALUES (?, ?, ?, 'traveling', ?, ?, datetime('now', '-4 days'), datetime('now', '-4 days'))
       `).run(code, sender.id, req.user.id, prompt.tr, prompt.en);
 
       return res.status(201).json({

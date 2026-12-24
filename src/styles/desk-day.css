@@ -261,6 +261,13 @@
   filter: drop-shadow(0 0.1rem 0.1rem rgba(27, 43, 69, 0.25)) drop-shadow(0 0.7rem 0.6rem rgba(27, 43, 69, 0.16));
 }
 
+/* Alıcıya giden kart sayısı: tek, sessiz satır */
+.dk-incoming {
+  margin: 1.6rem 0 0;
+  color: var(--day-ink-soft);
+  font-style: italic;
+}
+
 /* ---------- Yoldaki kartlar ---------- */
 
 .dk-road {
@@ -291,7 +298,7 @@
 
 .dk-slip {
   display: grid;
-  grid-template-columns: 10.5rem minmax(0, 1fr) minmax(6rem, 16rem) 4.5rem;
+  grid-template-columns: 10.5rem minmax(0, 1fr) minmax(6rem, 16rem) minmax(4.5rem, max-content);
   align-items: center;
   gap: 1.2rem;
   width: 100%;
@@ -361,9 +368,62 @@
 }
 
 .dk-slip__day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.15rem;
   color: var(--day-ink-soft);
   font: var(--fs-type) / 1.2 var(--font-type);
   text-align: right;
+}
+
+.dk-slip__state {
+  color: var(--day-ink);
+  font-weight: 700;
+}
+
+/* Henüz postalanmamış kartın altındaki satır: süre notu ve "Postaladım" düğmesi */
+.dk-slip__post {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+  padding: 0 0.6rem 1rem;
+}
+
+.dk-slip__post p {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--day-ink-soft);
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
+}
+
+.dk-slip__post-btn {
+  min-height: 2.4rem;
+  padding: 0 1rem;
+  border: 1px solid var(--day-ink);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--day-ink);
+  font: var(--fw-btn) var(--fs-ui) / 1.1 var(--font-body);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.dk-slip__post-btn:hover:not(:disabled) {
+  background: var(--day-hover);
+}
+
+.dk-slip__post-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.dk-road .dk-envelope__error {
+  max-width: none;
+  text-align: left;
 }
 
 /* ---------- Açık zarf kâğıdı ---------- */

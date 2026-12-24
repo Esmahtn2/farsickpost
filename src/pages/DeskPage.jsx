@@ -124,6 +124,9 @@ export default function DeskPage({ lang, onNavigate }) {
   const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState('');
   const [pressKey, setPressKey] = useState(0);
+  // "Postaladım" isteği süren kartın kimliği ve varsa hata satırı
+  const [postingId, setPostingId] = useState(null);
+  const [postError, setPostError] = useState('');
 
   const loadDesk = useCallback(async () => {
     const res = await apiRequest('/api/desk');
@@ -154,6 +157,16 @@ export default function DeskPage({ lang, onNavigate }) {
     else if (code === 'no_recipients') setError(t.noRecipients);
     else if (code === 'profile_incomplete') onNavigate('/ledger?welcome=1');
     else setError(t.drawError);
+  };
+
+  const onPosted = async (cardId) => {
+    setPostingId(cardId);
+    setPostError('');
+    const res = await apiRequest(`/api/cards/${cardId}/posted`, { method: 'POST' });
+    // Zaten işaretlenmişse (409) masa yeniden yüklenince doğru durum görünür.
+    if (!res.ok && res.data?.error !== 'already_posted') setPostError(t.postError);
+    await loadDesk();
+    setPostingId(null);
   };
 
   if (!desk) {
@@ -269,6 +282,11 @@ export default function DeskPage({ lang, onNavigate }) {
           <StampNews lang={lang} onOpen={() => onNavigate('/album')} />
         </div>
 
+        {/* Alıcıya yalnızca sayı söylenir: kimden, nereden geldiği damgalanana kadar bilinmez */}
+        {desk.stats.incomingTraveling > 0 && (
+          <p className="dk-incoming">{t.incomingLine(desk.stats.incomingTraveling)}</p>
+        )}
+
         {/* Yeni açılan zarfın içinden çıkan kâğıt */}
         {sheetSpot === 'envelope' && sheet}
 
@@ -281,7 +299,9 @@ export default function DeskPage({ lang, onNavigate }) {
             <ul className="dk-slips">
               {desk.traveling.map((card) => {
                 const expanded = openId === card.id;
-                const progress = Math.min(1, card.daysElapsed / card.expiryDays);
+                const posted = Boolean(card.postedAt);
+                // Yol çizgisi kart postalanınca ilerlemeye başlar.
+                const progress = posted ? Math.min(1, card.daysElapsed / card.expiryDays) : 0;
                 return (
                   <li key={card.id}>
                     <button
@@ -303,12 +323,34 @@ export default function DeskPage({ lang, onNavigate }) {
                       <span className="dk-track" style={{ '--progress': progress }} aria-hidden="true">
                         <span />
                       </span>
-                      <span className="dk-slip__day">{t.slipDay(card.daysElapsed)}</span>
+                      <span className="dk-slip__day">
+                        <span className="dk-slip__state">{posted ? t.onItsWay : t.notPosted}</span>
+                        <span>{posted ? t.slipDay(card.daysElapsed) : t.postByLeft(card.postByDaysLeft)}</span>
+                      </span>
                     </button>
+                    {!posted && (
+                      <div className="dk-slip__post">
+                        <p>{t.postHint}</p>
+                        <button
+                          type="button"
+                          className="dk-slip__post-btn"
+                          disabled={postingId === card.id}
+                          onClick={() => onPosted(card.id)}
+                        >
+                          {postingId === card.id ? t.postedSaving : t.postedBtn}
+                        </button>
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ul>
+          )}
+
+          {postError && (
+            <p className="dk-envelope__error" role="alert">
+              {postError}
+            </p>
           )}
 
           {/* Yoldaki bir kart açıldığında kâğıt listenin hemen altına çıkar */}

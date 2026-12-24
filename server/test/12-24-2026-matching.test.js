@@ -114,15 +114,19 @@ function nextCode() {
   return `IRIS-99-T${String(codeSeq).padStart(4, '0')}`;
 }
 
-/** Kartı doğrudan tabloya yazar; ageDays kartın kaç gün önce yola çıktığıdır. */
+/**
+ * Kartı doğrudan tabloya yazar; ageDays kartın kaç gün önce yola çıktığıdır.
+ * Kart çekildiği gün postalanmış sayılır (posted_at = sent_at); 60 günlük süre postalanma gününden işler.
+ * Postalanmamış kartın 20 günlük kuralı 12-24-2026-posted.test.js içinde sınanır.
+ */
 function addCard(sender, recipient, { status = 'traveling', ageDays = 0, code = nextCode(), photoPath = null, photoBy = null } = {}) {
   const res = db
     .prepare(
-      `INSERT INTO cards (code, sender_id, recipient_id, status, sent_at, stamped_at, photo_path, photo_by)
-       VALUES (?, ?, ?, ?, datetime('now', '-' || ? || ' days'),
+      `INSERT INTO cards (code, sender_id, recipient_id, status, sent_at, posted_at, stamped_at, photo_path, photo_by)
+       VALUES (?, ?, ?, ?, datetime('now', '-' || ? || ' days'), datetime('now', '-' || ? || ' days'),
                CASE WHEN ? = 'stamped' THEN datetime('now') ELSE NULL END, ?, ?)`,
     )
-    .run(code, sender.id, recipient.id, status, ageDays, status, photoPath, photoBy);
+    .run(code, sender.id, recipient.id, status, ageDays, ageDays, status, photoPath, photoBy);
   return cardRow(Number(res.lastInsertRowid));
 }
 
@@ -481,7 +485,7 @@ test('damga: çekilen kartın kodu yalnızca çekilen alıcıda çalışır (uç
 
 /* -------------------- reconcileExpired: kart süresi -------------------- */
 
-test('süre: 60 günü aşan yoldaki kart süresi dolmuş olur, daha yenisi yolda kalır', () => {
+test('süre: postalanalı 60 günü aşan yoldaki kart süresi dolmuş olur, daha yenisi yolda kalır', () => {
   const sender = addUser('Gonderen');
   const old = addCard(sender, addUser('Bir'), { ageDays: EXPIRY_DAYS + 1 });
   const edge = addCard(sender, addUser('Iki'), { ageDays: EXPIRY_DAYS });

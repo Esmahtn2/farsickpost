@@ -77,7 +77,16 @@ export const appCopy = {
       drawBtn: 'Bir zarf aç',
       envelopeHint: 'Zarfa dokun, açılsın.',
       ledgerTitle: 'Sayıların',
-      slipDay: (d) => (d < 1 ? 'Bugün yola çıktı' : `${d}. gün`),
+      slipDay: (d) => (d < 1 ? 'Bugün postalandı' : `${d}. gün`),
+      onItsWay: 'Yolda',
+      notPosted: 'Postalanmadı',
+      postByLeft: (d) => (d < 1 ? 'Son gün' : `${d} gün kaldı`),
+      postedBtn: 'Postaladım',
+      postedSaving: 'Kaydediliyor…',
+      postHint: '20 gün içinde postala; yoksa kart iptal olur ve hakkın geri açılır.',
+      postError: 'Kart işaretlenemedi. Sayfayı yenileyip yeniden dene.',
+      incomingLine: (n) =>
+        n === 1 ? 'Sana doğru yola çıkmış bir kart var.' : `Sana doğru yola çıkmış ${n} kart var.`,
       sheetTitle: (name) => `${name} için`,
       drawing: 'Zarf açılıyor…',
       travelBanner: (city, country) =>
@@ -98,7 +107,7 @@ export const appCopy = {
       languagesLabel: 'Diller',
       travelingTitle: 'Yoldaki kartların',
       travelingEmpty: 'Henüz yolda kartın yok. İlk zarfını yukarıdan açabilirsin.',
-      daysOnRoad: (d, max) => `${d} gündür yolda, ${max} gün içinde damgalanmalı`,
+      daysOnRoad: (d, max) => `Postalanalı ${d} gün oldu, ${max} gün içinde damgalanmalı`,
       showEnvelope: 'Zarfı göster',
       hideEnvelope: 'Kapat',
     },
@@ -434,7 +443,7 @@ export const appCopy = {
       whenArrived: (d) => (d < 1 ? 'Aynı gün ulaştı' : `${d} günde ulaştı`),
       whenExpired: (d) => `${d} gündür damgalanmadı`,
       expiredNote:
-        '60 gün içinde damgalanmayan kartlar buraya gelir ve yerine yeni bir kart gönderebilirsin. Kart bir yıl içinde ulaşıp damgalanırsa Ulaşan listesine geçer.',
+        '20 gün içinde postalanmayan ya da postalandıktan sonra 60 gün içinde damgalanmayan kartlar buraya gelir ve yerine yeni bir kart gönderebilirsin. Kart bir yıl içinde ulaşıp damgalanırsa Ulaşan listesine geçer.',
       empty: {
         sent: "Henüz kart göndermedin. İlk zarfını Gönder sayfasından açabilirsin.",
         traveling: "Yolda kartın yok. Gönder sayfasından yeni bir zarf açabilirsin.",
@@ -781,7 +790,16 @@ export const appCopy = {
       drawBtn: 'Open an envelope',
       envelopeHint: 'Tap the envelope to open it.',
       ledgerTitle: 'Your numbers',
-      slipDay: (d) => (d < 1 ? 'Sent today' : `Day ${d}`),
+      slipDay: (d) => (d < 1 ? 'Posted today' : `Day ${d}`),
+      onItsWay: 'On its way',
+      notPosted: 'Not posted yet',
+      postByLeft: (d) => (d < 1 ? 'Last day' : d === 1 ? '1 day left' : `${d} days left`),
+      postedBtn: "I've posted it",
+      postedSaving: 'Saving…',
+      postHint: 'Post it within 20 days, or the card is cancelled and your slot reopens.',
+      postError: "The card couldn't be marked. Refresh the page and try again.",
+      incomingLine: (n) =>
+        n === 1 ? 'A card is on its way to you.' : `${n} cards are on their way to you.`,
       sheetTitle: (name) => `For ${name}`,
       drawing: 'Opening the envelope…',
       travelBanner: (city, country) =>
@@ -802,7 +820,7 @@ export const appCopy = {
       languagesLabel: 'Languages',
       travelingTitle: 'Your cards on the road',
       travelingEmpty: 'No cards on the road yet. Open your first envelope above.',
-      daysOnRoad: (d, max) => `${d} days on the road, needs a postmark within ${max} days`,
+      daysOnRoad: (d, max) => `Posted ${d} days ago, needs a postmark within ${max} days`,
       showEnvelope: 'Show envelope',
       hideEnvelope: 'Close',
     },
@@ -1138,7 +1156,7 @@ export const appCopy = {
       whenArrived: (d) => (d < 1 ? 'Arrived the same day' : d === 1 ? 'Arrived in 1 day' : `Arrived in ${d} days`),
       whenExpired: (d) => `Not postmarked after ${d} days`,
       expiredNote:
-        'Cards not postmarked within 60 days end up here, and you can send a new card in their place. If the card arrives and is postmarked within a year, it moves to Arrived.',
+        'Cards not posted within 20 days, or not postmarked within 60 days of being posted, end up here, and you can send a new card in their place. If the card arrives and is postmarked within a year, it moves to Arrived.',
       empty: {
         sent: 'You have not sent a card yet. Open your first envelope on the Send page.',
         traveling: 'No cards on the road. Open a new envelope on the Send page.',
