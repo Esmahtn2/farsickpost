@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { retryOnDeadlock } from './db.js';
 import { decryptAddress, generateIrisCode } from './crypto.js';
 import { pickPrompt } from './prompts.js';
 
@@ -134,7 +135,9 @@ export async function drawCardFor(db, sender) {
   // Hak sayımı, alıcı seçimi ve kartın yazılması tek işlemde yapılır. Önce gönderenin satırı kilitlenir:
   // aynı üyenin aynı anda gelen iki çekimi sıraya girer, ikincisi ilkinin kartını sayar ve hakkını aşamaz.
   // (FOR NO KEY UPDATE: aynı üyenin çekimlerini sıraya sokar, ama o üyeye kart yazan başkalarını bekletmez.)
-  return db.tx(async (t) => {
+  // İki üye aynı anda birbirini çekerse veritabanı birini iptal edebilir (kilitlenme); o çekim baştan denenir.
+  return retryOnDeadlock(() =>
+    db.tx(async (t) => {
     await t.get('SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE', [sender.id]);
 
     const counts = await t.get(
@@ -236,7 +239,8 @@ export async function drawCardFor(db, sender) {
         },
       },
     };
-  });
+    }),
+  );
 }
 
 /**

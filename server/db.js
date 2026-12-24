@@ -246,6 +246,22 @@ export async function ensureSchema(driver) {
   await driver.exec(SCHEMA.join(';\n'));
 }
 
+/**
+ * Veritabanı iki işlemi birbirini beklerken yakalayıp birini iptal ederse (kilitlenme, 40P01) ya da
+ * sıralama çakışması bildirirse (40001) işlemi baştan dener. Başka her hata olduğu gibi yükselir.
+ * fn, kendi işlemini (db.tx) her çağrıda yeniden açmalıdır.
+ */
+export async function retryOnDeadlock(fn, tries = 3) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt >= tries || !['40P01', '40001'].includes(err?.code)) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 15 * attempt + Math.floor(Math.random() * 25)));
+    }
+  }
+}
+
 /* -------------------- Sürücüler -------------------- */
 
 const shape = (res) => ({ rows: res.rows ?? [], rowCount: Number(res.rowCount ?? res.affectedRows ?? 0) });

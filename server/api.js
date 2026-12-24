@@ -458,6 +458,25 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     // En uzun pencereden (15 dakika) eski kayıtlar fırsat buldukça silinir.
     await db.run('DELETE FROM rate_hits WHERE at < now() - make_interval(secs => $1::float8 / 1000)', [STAMP_WINDOW]);
   };
+  // Şifre denenen yerlerde sayım ve yazım TEK işlemde, anahtar başına kilitle yapılır: aynı anda gelen
+  // istekler sınırı birlikte aşamaz. Hak önce ayrılır; şifre doğruysa dropHit ile geri verilir.
+  const takeHit = (key, windowMs, max) =>
+    db.tx(async (t) => {
+      const k = hitKey(key);
+      await t.run('SELECT pg_advisory_xact_lock(hashtext($1))', [k]);
+      const { n } = await t.get(
+        'SELECT COUNT(*)::int AS n FROM rate_hits WHERE key = $1 AND at > now() - make_interval(secs => $2::float8 / 1000)',
+        [k, windowMs],
+      );
+      if (n >= max) return null;
+      const row = await t.get('INSERT INTO rate_hits (key) VALUES ($1) RETURNING at::text AS at', [k]);
+      return { k, at: row.at };
+    });
+  const dropHit = async (hit) => {
+    if (hit) await db.run('DELETE FROM rate_hits WHERE key = $1 AND at = $2::timestamptz', [hit.k, hit.at]);
+  };
+  const sweepHits = () =>
+    db.run('DELETE FROM rate_hits WHERE at < now() - make_interval(secs => $1::float8 / 1000)', [STAMP_WINDOW]);
   const LOGIN_IP_WINDOW = 60_000;
   const LOGIN_ACCT_WINDOW = 300_000;
   const REGISTER_WINDOW = 600_000;
@@ -665,7 +684,10 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
 
     const ipKey = `login-ip:${req.ip}`;
     const acctKey = `login-acct:${email}`;
-    if ((await isOver(ipKey, LOGIN_IP_WINDOW, LIMIT)) || (await isOver(acctKey, LOGIN_ACCT_WINDOW, LIMIT))) {
+    const ipHit = await takeHit(ipKey, LOGIN_IP_WINDOW, LIMIT);
+    const acctHit = ipHit ? await takeHit(acctKey, LOGIN_ACCT_WINDOW, LIMIT) : null;
+    if (!ipHit || !acctHit) {
+      await dropHit(ipHit);
       return res.status(429).json({ error: 'rate_limited' });
     }
 
@@ -673,10 +695,13 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     const canLogin = Boolean(user) && !user.is_demo && !user.deleted_at;
     const passwordOk = verifyPassword(password, canLogin ? user.password_hash : DUMMY_PASSWORD_HASH);
     if (!canLogin || !passwordOk) {
-      await addHit(ipKey);
-      await addHit(acctKey);
+      // Ayrılan iki hak başarısız deneme olarak kalır.
+      await sweepHits();
       return res.status(401).json({ error: 'invalid_credentials' });
     }
+    // Şifre doğru: ayrılan haklar geri verilir (yalnızca başarısız denemeler sayılır).
+    await dropHit(ipHit);
+    await dropHit(acctHit);
 
     // Askıdaki üye giremez. Bu yanıt yalnızca doğru şifreden sonra döner; hesabın varlığını ele vermez.
     if (user.suspended_at) {
@@ -966,13 +991,15 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
   // defterinde, haritasında ve kilometresinde olduğu gibi kalır.
   router.delete('/account', requireAuth, express.json({ limit: '5kb' }), async (req, res) => {
     const key = `delete:${req.user.id}`;
-    if (await isOver(key, LOGIN_ACCT_WINDOW, LIMIT)) {
+    const hit = await takeHit(key, LOGIN_ACCT_WINDOW, LIMIT);
+    if (!hit) {
       return res.status(429).json({ error: 'rate_limited' });
     }
     if (!verifyPassword(String(req.body?.password || ''), req.user.password_hash)) {
-      await addHit(key);
+      await sweepHits();
       return res.status(403).json({ error: 'invalid_credentials' });
     }
+    await dropHit(hit);
 
     const id = req.user.id;
     await db.tx(async (t) => {
@@ -1593,18 +1620,19 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     // Gizlilik kuralı: kart yalnızca ALICININ duvarı açıksa sergilenir (not ve fotoğraf alıcıya aittir).
     // Askıya alınmış bir üyenin gönderdiği ya da aldığı kartlar sergide görünmez; karşı tarafın defterinde kalır.
     // Gönderenin duvarı kapalıysa adı, kullanıcı adı, çıkış şehri ve ülkesi döndürülmez.
-    const gallerySelect = `SELECT c.*,
-                s.handle AS sender_handle, s.display_name AS sender_name,
-                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
-                r.handle AS recipient_handle, r.display_name AS recipient_name,
-                r.city AS recipient_city, r.country AS recipient_country
-         FROM cards c
+    const galleryFrom = `FROM cards c
          INNER JOIN users s ON s.id = c.sender_id
          INNER JOIN users r ON r.id = c.recipient_id
          WHERE c.status = 'stamped'
            AND r.salon_public = 1
            AND s.suspended_at IS NULL
            AND r.suspended_at IS NULL`;
+    const gallerySelect = `SELECT c.*,
+                s.handle AS sender_handle, s.display_name AS sender_name,
+                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
+                r.handle AS recipient_handle, r.display_name AS recipient_name,
+                r.city AS recipient_city, r.country AS recipient_country
+         ${galleryFrom}`;
     const offset = Math.max(0, Math.min(5000, Number.parseInt(req.query.offset, 10) || 0));
     const rows = await db.all(`${gallerySelect} ORDER BY c.stamped_at DESC LIMIT 24 OFFSET $1`, [offset]);
     const total = (
@@ -1623,14 +1651,23 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     const photoFilter =
       "AND c.photo_path IS NOT NULL AND c.photo_path != '' AND NOT (COALESCE(c.photo_by, c.recipient_id) = c.sender_id AND COALESCE(s.salon_public, 0) != 1)";
     // "Bugünden önce" sınırı eskisi gibi: damga zamanının UTC günü, İstanbul'un bugünkü tarihinden küçük olmalı.
-    let photoRows = await db.all(
-      `${gallerySelect} ${photoFilter} AND c.stamped_at < $1::timestamptz ORDER BY c.id`,
-      [`${today}T00:00:00Z`],
-    );
-    if (photoRows.length === 0) photoRows = await db.all(`${gallerySelect} ${photoFilter} ORDER BY c.id`);
+    // Bütün fotoğraflı kartlar belleğe alınmaz: önce sayılır, sonra sıradaki tek kart okunur.
     let dayHash = 2166136261;
     for (const ch of today) dayHash = Math.imul(dayHash ^ ch.charCodeAt(0), 16777619) >>> 0;
-    const featuredRow = photoRows.length ? photoRows[dayHash % photoRows.length] : null;
+    let featuredPool = { where: `${photoFilter} AND c.stamped_at < $1::timestamptz`, params: [`${today}T00:00:00Z`] };
+    const countPool = async () =>
+      (await db.get(`SELECT COUNT(*)::int AS n ${galleryFrom} ${featuredPool.where}`, featuredPool.params)).n;
+    let photoCount = await countPool();
+    if (photoCount === 0) {
+      featuredPool = { where: photoFilter, params: [] };
+      photoCount = await countPool();
+    }
+    const featuredRow = photoCount
+      ? await db.get(
+          `${gallerySelect} ${featuredPool.where} ORDER BY c.id LIMIT 1 OFFSET $${featuredPool.params.length + 1}`,
+          [...featuredPool.params, dayHash % photoCount],
+        )
+      : null;
 
     const toCard = (row) => {
       const fromCity = row.origin_city || row.sender_city;
