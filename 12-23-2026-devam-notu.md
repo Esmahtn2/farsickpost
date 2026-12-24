@@ -166,3 +166,14 @@ node araclar/betikler/12-24-2026-yedek-yukle.mjs C:\yedekler\12-24-2026-iris-yed
 - Yedek dosyası üyelerin e-postalarını ve şifre özetlerini içerir: depoya koyma, paylaşma.
 - Taşıma sırası: siteyi kısa süre kapat (yeni kayıt gelmesin) → yedek al → yeni veritabanına yükle → sayıları karşılaştır → `DATABASE_URL` ve `ADDRESS_KEY` değerlerini yeni sunucuya yaz → aç. Eski veritabanını, yenisi bir süre sorunsuz çalışana kadar silme.
 - Denemeler: `npm test` (hepsi bellekteki PGlite üzerinde çalışır, gerçek veritabanına bağlanmaz).
+
+## 24 Aralık ek: uygulama canlıda açıldı
+
+- sentbyiris.com artık uygulamanın tamamını sunuyor (Vercel işlevi + Neon). Açan ayarlar Vercel'de: APP_ENABLED=1, APP_ORIGIN, ADDRESS_KEY (gizli).
+- Kayıt yalnızca davetle: panelde onayla, çıkan bağlantıyı e-postayla gönder. Yeni üye ilk kartı damgalanana kadar tek kart çeker.
+- Kart akışı: çekildi, postaladım (20 gün içinde), ulaştı (postalandıktan sonra 60 gün). Süresi dolan kartta alıcı öne geçer.
+- Adres şifreleme anahtarının kopyası yalnızca bu bilgisayarda: data/ klasöründe (GitHub'a gitmez). Başka bilgisayarda yok; güvenli bir yere ayrıca yazılmalı.
+- Yedekler: data/ klasöründe açılış öncesi ve sonrası iki dosya. Yeni yedek: araclar/betikler/12-24-2026-yedek-al.mjs.
+- Yerel sunucu geliştirme modunda uzak veritabanını yok sayar (yerel PGlite); bilerek bağlanmak için YEREL_UZAK_VERITABANI=1.
+- Bekleyenler: e-posta servisi (RESEND_API_KEY), üyenin dili (ulaştı postası hep Türkçe), askıdaki üyenin eski kartlarının sergide gizlenmesi, şifre sıfırlama ekranları ve panelin yeni sayfalarının gözle kontrolü, Vercel'in GitHub'a bağlanması.
+- Havuzda en az iki üye olmadan kimse kart çekemez ("no_recipients").
