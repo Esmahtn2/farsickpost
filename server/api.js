@@ -432,6 +432,9 @@ export function createUploadsRouter({ db = getDb() } = {}) {
  * db: veri katmanı (varsayılan: getDb()).
  * getWaitlistDb: bekleme listesinin PostgreSQL havuzunu döndüren işlev (davet doğrulaması için); yoksa null.
  */
+/** İstek gövdesindeki arayüz dili: yalnızca 'tr' ya da 'en'; başka her şey boş sayılır. */
+const uiLangOf = (body) => (['tr', 'en'].includes(body?.lang) ? body.lang : '');
+
 export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {}) {
   const router = express.Router();
 
@@ -631,10 +634,10 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
           return null;
         }
         return t.get(
-          `INSERT INTO users (email, password_hash, handle, display_name, adult_confirmed_at)
-           VALUES ($1, $2, $3, $4, now())
+          `INSERT INTO users (email, password_hash, handle, display_name, adult_confirmed_at, ui_lang)
+           VALUES ($1, $2, $3, $4, now(), $5)
            RETURNING *`,
-          [email, passwordHash, handle, displayName],
+          [email, passwordHash, handle, displayName, uiLangOf(req.body)],
         );
       });
     } catch (err) {
@@ -684,6 +687,11 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     await touchUser(user);
     // Üyenin süresi dolmuş eski oturumları temizlenir.
     await db.run('DELETE FROM sessions WHERE user_id = $1 AND expires_at <= now()', [user.id]);
+    // Girişte arayüz dili hatırlanır; e-postalar üyeye bu dilde gider.
+    const loginLang = uiLangOf(req.body);
+    if (loginLang && loginLang !== user.ui_lang) {
+      await db.run('UPDATE users SET ui_lang = $1 WHERE id = $2', [loginLang, user.id]);
+    }
     await createSession(res, user.id);
     return res.json({ ok: true, user: await serializeUser(db, user) });
   });
@@ -1266,7 +1274,7 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     // ortam yanıt gidince işlevi dondurur, yarım kalan gönderim kaybolur. En çok 4 saniye beklenir;
     // e-posta gönderilemese de damga geçerlidir. Hesabını silmiş gönderene e-posta gitmez.
     const senderRow = await db.get(
-      `SELECT u.email, u.display_name, u.deleted_at FROM cards c
+      `SELECT u.email, u.display_name, u.deleted_at, u.ui_lang FROM cards c
        INNER JOIN users u ON u.id = c.sender_id WHERE c.id = $1`,
       [result.stamped.id],
     );
@@ -1279,6 +1287,7 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
           recipientCity: req.user.city || '',
           code: result.stamped.code,
           note: result.stamped.thankYouNote,
+          lang: senderRow.ui_lang === 'en' ? 'en' : 'tr',
         }),
         MAIL_WAIT_MS,
       );
@@ -1582,6 +1591,7 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     await reconcileExpired(db);
 
     // Gizlilik kuralı: kart yalnızca ALICININ duvarı açıksa sergilenir (not ve fotoğraf alıcıya aittir).
+    // Askıya alınmış bir üyenin gönderdiği ya da aldığı kartlar sergide görünmez; karşı tarafın defterinde kalır.
     // Gönderenin duvarı kapalıysa adı, kullanıcı adı, çıkış şehri ve ülkesi döndürülmez.
     const gallerySelect = `SELECT c.*,
                 s.handle AS sender_handle, s.display_name AS sender_name,
@@ -1592,12 +1602,17 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
          INNER JOIN users s ON s.id = c.sender_id
          INNER JOIN users r ON r.id = c.recipient_id
          WHERE c.status = 'stamped'
-           AND r.salon_public = 1`;
+           AND r.salon_public = 1
+           AND s.suspended_at IS NULL
+           AND r.suspended_at IS NULL`;
     const offset = Math.max(0, Math.min(5000, Number.parseInt(req.query.offset, 10) || 0));
     const rows = await db.all(`${gallerySelect} ORDER BY c.stamped_at DESC LIMIT 24 OFFSET $1`, [offset]);
     const total = (
       await db.get(
-        `SELECT COUNT(*)::int AS n FROM cards c INNER JOIN users r ON r.id = c.recipient_id WHERE c.status = 'stamped' AND r.salon_public = 1`,
+        `SELECT COUNT(*)::int AS n FROM cards c
+         INNER JOIN users s ON s.id = c.sender_id
+         INNER JOIN users r ON r.id = c.recipient_id
+         WHERE c.status = 'stamped' AND r.salon_public = 1 AND s.suspended_at IS NULL AND r.suspended_at IS NULL`,
       )
     ).n;
 

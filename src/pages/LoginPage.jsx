@@ -130,8 +130,8 @@ export default function LoginPage({ lang, onAuthSuccess, onSignedOut, suspended 
 
     const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
     const body = isRegister
-      ? { email: cleanEmail, password, displayName: displayName.trim(), adult: true, ...(invite ? { invite } : {}) }
-      : { email: cleanEmail, password };
+      ? { email: cleanEmail, password, displayName: displayName.trim(), adult: true, lang, ...(invite ? { invite } : {}) }
+      : { email: cleanEmail, password, lang };
 
     const res = await apiRequest(endpoint, { method: 'POST', body });
     setSubmitting(false);

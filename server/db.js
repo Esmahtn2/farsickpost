@@ -49,6 +49,8 @@ export const ADDITIVE_COLUMNS = [
   // Alıcı hesabını silerse kartın vardığı şehir kartta kalır: gönderenin defteri, haritası ve kilometresi değişmez.
   'ALTER TABLE cards ADD COLUMN IF NOT EXISTS dest_city TEXT',
   'ALTER TABLE cards ADD COLUMN IF NOT EXISTS dest_country TEXT',
+  // Üyenin arayüzü en son hangi dilde kullandığı ('tr' | 'en'; boşsa bilinmiyor). E-postalar bu dilde gider.
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_lang TEXT NOT NULL DEFAULT ''",
 ];
 
 const SCHEMA = [
