@@ -198,3 +198,10 @@ node araclar/betikler/12-24-2026-yedek-yukle.mjs C:\yedekler\12-24-2026-iris-yed
 - Ölçüm: hikâye sayfası telefonda 9 MB (`world11m`), bilgisayarda 22 MB (`world8`) kare indiriyor; bellekte yalnızca konumun çevresindeki kareler çözülü tutuluyor. Eski son sahnelerin 4K kareleri (`eller-4k`, `davet-4k`) yüklenmiyor. Kod tarafında kolay bir takılma nedeni bulunmadı; gerçek cihazda ölçüm gerekiyor.
 - Site betiği tek parça 703 KB. Uygulama sayfaları ayrı parçalara bölünürse ilk açılış hızlanır (yapılmadı).
 - Kodda hiç geçmeyen kare klasörleri (yaklaşık 230 MB, silinmedi, karar bekliyor): cloak, cloak-s, davet, eller, muhur, muhur-s, rider, rider-s, world, world-s, world2, world2-s, world3, world3-s, world4, world4-s, world6, world6-s, world7m. Videolar sitede oynatılmıyor, yalnızca karelerin kaynağı.
+
+## 24 Aralık ek 4: açılış öncesi eksikler
+
+- Yapıldı: ön kayıtta ülke alanı (panelde ve dışa aktarımda görünür), güvenlik başlıkları, robots.txt ve site haritası, uygulama sayfaları aramaya kapalı, bilinmeyen adres 404 sayfası, davetsiz gelen kişiye kayıt formu yerine bekleme listesi bağlantısı.
+- `vercel.json` artık yalnızca bilinen sayfaları uygulamaya yönlendirir. Yeni bir sayfa adresi eklenirse hem `src/App.jsx` içindeki listeye hem `vercel.json` içindeki iki yere yazılmalı; yoksa canlıda 404 verir.
+- Taslaklar (yayında değil, onay bekliyor): `taslaklar/` klasöründe üyeliği kapsayan aydınlatma metni ile kullanım koşulları ve topluluk kuralları. Köşeli parantezli yerler karar bekliyor. Onaydan sonra: sayfalara dökülecek, İngilizcesi yazılacak, kayıt ekranına kabul kutusu eklenecek.
+- Hâlâ açık: otomatik yedek, hata bildirimi, hesaplarda iki adımlı doğrulama, fotoğrafların veritabanı dışına taşınması (büyüyünce), ön kayıtta e-posta doğrulaması, Vercel'e GitHub bağlantısı.
