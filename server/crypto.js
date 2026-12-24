@@ -68,9 +68,11 @@ export function decryptAddress(payload) {
   if (!payload) return null;
   const parts = String(payload).split('.');
   if (parts.length !== 3) return null;
+  // Anahtar try dışında alınır: üretimde ADDRESS_KEY yoksa bu bir yapılandırma hatasıdır ve
+  // "adres yok" (null) gibi görünmemeli. Bozuk ya da kurcalanmış kayıt yine null döner.
+  const key = deriveKey('ADDRESS_KEY');
   try {
     const [ivB64, tagB64, dataB64] = parts;
-    const key = deriveKey('ADDRESS_KEY');
     const decipher = crypto.createDecipheriv(
       'aes-256-gcm',
       key,

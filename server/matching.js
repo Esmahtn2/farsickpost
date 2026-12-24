@@ -108,7 +108,10 @@ export function isProfileReady(db, user) {
  * Gönderici için yeni bir alıcı seçer ve benzersiz İris Kodu ile kart oluşturur.
  * Kurallar:
  *  - Kendisi olamaz, alıcı aktif ve adresi kayıtlı olmalı.
- *  - Göndericinin match_scope = 'domestic' ise aynı ülke tercih edilir.
+ *  - Dinlenen (status = 'resting') üye kart çekemez.
+ *  - Yurt içi kapsamı iki yönlüdür: göndericinin match_scope = 'domestic' ise yalnızca gönderim
+ *    ülkesindeki alıcılar çıkar; alıcının match_scope = 'domestic' ise yalnızca kendi ülkesinden
+ *    gönderen ona kart çekebilir.
  *  - Daha önce yazılan kişi tekrar çekilmez; gönderene o sırada kartı yolda olan üye de elenir.
  *  - Karşılıklılık: receive_credits > 0 olan (kartı ulaşmış ya da kendisine yazılan kart
  *    postalanmadan/ulaşmadan düşmüş) kullanıcılar önceliklidir.
@@ -119,6 +122,10 @@ export function drawCardFor(db, sender) {
 
   if (!isProfileReady(db, sender)) {
     return { error: 'profile_incomplete' };
+  }
+  // Dinlenmeyi kendisi seçen üye kart çekemez; hareketsizlikten dinlenen hesap oturumla zaten uyanır.
+  if (sender.status === 'resting') {
+    return { error: 'resting' };
   }
 
   const counts = db
@@ -140,6 +147,8 @@ export function drawCardFor(db, sender) {
   const scopeClause = sender.match_scope === 'domestic' ? 'AND u.country = ?' : '';
   const params = [sender.id, sender.id, sender.id];
   if (sender.match_scope === 'domestic') params.push(originCountry);
+  // Alıcı yalnızca yurt içi istiyorsa, kart onun ülkesinden yola çıkmalı.
+  params.push(originCountry);
 
   // Yolculuk Modundaki kullanıcılar (travel_city dolu) evdeki posta kutusu dolmasın diye alıcı havuzundan hariç tutulur.
   const candidates = db
@@ -162,6 +171,7 @@ export function drawCardFor(db, sender) {
            WHERE c.sender_id = u.id AND c.recipient_id = ? AND c.status = 'traveling'
          )
          ${scopeClause}
+         AND (u.match_scope != 'domestic' OR u.country = ?)
        ORDER BY
          (u.receive_credits > 0) DESC,
          u.receive_credits DESC,
@@ -266,11 +276,10 @@ export function markCardPosted(db, sender, cardId) {
 }
 
 /**
- * Alıcının gelen kartı İris Kodu ile damgalaması.
- * Kart "stamped" olur, göndericinin slotu açılır ve alıcı havuzunda +1 kredi kazanır.
- * Gönderen "postaladım" diye işaretlememiş olsa da kart damgalanabilir: ulaştığına göre postalanmıştır.
+ * Damgalamadan önceki denetim: kod biçimi, kartın varlığı ve damgalayanın alıcı olması.
+ * Hiçbir şey yazmaz; fotoğraf diske yazılmadan önce kodu reddetmek için ayrı çağrılabilir.
  */
-export function stampCardFor(db, recipient, { code, note, photoPath }) {
+export function findStampableCard(db, recipient, code) {
   reconcileExpired(db);
 
   const normalized = String(code || '')
@@ -292,9 +301,23 @@ export function stampCardFor(db, recipient, { code, note, photoPath }) {
 
   if (!card) return { error: 'not_found' };
   if (card.sender_id === recipient.id) return { error: 'own_card' };
-  if (card.recipient_id !== recipient.id) return { error: 'not_recipient' };
+  // Başkasına yazılmış kart, hiç olmayan kodla aynı yanıtı alır: kodun var olduğu söylenmez.
+  if (card.recipient_id !== recipient.id) return { error: 'not_found' };
   if (card.status === 'stamped') return { error: 'already_stamped' };
   if (card.status === 'expired' && card.age_days > LATE_STAMP_DAYS) return { error: 'too_late' };
+
+  return { card };
+}
+
+/**
+ * Alıcının gelen kartı İris Kodu ile damgalaması.
+ * Kart "stamped" olur, göndericinin slotu açılır ve alıcı havuzunda +1 kredi kazanır.
+ * Gönderen "postaladım" diye işaretlememiş olsa da kart damgalanabilir: ulaştığına göre postalanmıştır.
+ */
+export function stampCardFor(db, recipient, { code, note, photoPath }) {
+  const checked = findStampableCard(db, recipient, code);
+  if (checked.error) return checked;
+  const { card } = checked;
 
   const cleanNote = String(note || '').trim().slice(0, 600);
   // İlk eklenen fotoğraf kalır: gönderen eklediyse alıcınınki kullanılmaz.

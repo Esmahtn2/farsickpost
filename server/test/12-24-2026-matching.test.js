@@ -396,7 +396,7 @@ test('damga: kodu bilen üçüncü kişi damgalayamaz', () => {
   const recipient = addUser('Alici');
   const stranger = addUser('Yabanci');
   const card = addCard(sender, recipient);
-  assert.deepEqual(stampCardFor(db, stranger, { code: card.code, note: 'benim değil' }), { error: 'not_recipient' });
+  assert.deepEqual(stampCardFor(db, stranger, { code: card.code, note: 'benim değil' }), { error: 'not_found' });
   const row = cardRow(card.id);
   assert.equal(row.status, 'traveling');
   assert.equal(row.thank_you_note, '');
@@ -476,7 +476,7 @@ test('damga: çekilen kartın kodu yalnızca çekilen alıcıda çalışır (uç
   const recipient = addUser('Alici');
   const { card } = drawCardFor(db, sender);
   const stranger = addUser('Yabanci');
-  assert.deepEqual(stampCardFor(db, stranger, { code: card.code }), { error: 'not_recipient' });
+  assert.deepEqual(stampCardFor(db, stranger, { code: card.code }), { error: 'not_found' });
   assert.deepEqual(stampCardFor(db, sender, { code: card.code }), { error: 'own_card' });
   assert.ok(stampCardFor(db, recipient, { code: card.code }).stamped);
   assert.equal(userRow(sender.id).receive_credits, 1);

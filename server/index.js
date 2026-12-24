@@ -38,12 +38,13 @@ app.get('/api/health', (req, res) => {
 // Kayıt davetle: davetler bekleme listesinin veritabanında (PostgreSQL) durur.
 app.use('/api', createAppRouter({ getWaitlistDb: getDb }));
 
-// Yüklenen kartpostal ön yüz fotoğrafları (EXIF temizlenmiş)
+// Yüklenen kartpostal ön yüz fotoğrafları (EXIF temizlenmiş).
+// Önbellek kısa tutulur: bildirim sonrası kaldırılan fotoğraf tarayıcıda en çok 10 dakika kalır.
 app.use(
   '/uploads',
   express.static(UPLOADS_DIR, {
     fallthrough: false,
-    maxAge: '7d',
+    maxAge: '10m',
   }),
 );
 

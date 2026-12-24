@@ -109,11 +109,23 @@ test('üretim: ADDRESS_KEY yoksa encryptAddress hata fırlatır', () => {
   assert.throws(() => encryptAddress(ADDRESS), /ADDRESS_KEY/);
 });
 
-test('üretim: ADDRESS_KEY yoksa decryptAddress hata fırlatmaz, null döner', () => {
+test('üretim: ADDRESS_KEY yoksa decryptAddress null dönmez, hata fırlatır', () => {
   const payload = encryptAddress(ADDRESS);
   process.env.NODE_ENV = 'production';
   delete process.env.ADDRESS_KEY;
-  assert.equal(decryptAddress(payload), null);
+  assert.throws(() => decryptAddress(payload), /ADDRESS_KEY/);
+  process.env.ADDRESS_KEY = '   ';
+  assert.throws(() => decryptAddress(payload), /ADDRESS_KEY/);
+  // Boş ya da biçimi bozuk kayıt anahtara hiç bakmadan null döner.
+  assert.equal(decryptAddress(''), null);
+  assert.equal(decryptAddress('tek-parca'), null);
+});
+
+test('üretim: anahtar varken kurcalanmış kayıt yine null döner', () => {
+  process.env.NODE_ENV = 'production';
+  const [iv, tag, data] = encryptAddress(ADDRESS).split('.');
+  const flipped = (data[0] === 'A' ? 'B' : 'A') + data.slice(1);
+  assert.equal(decryptAddress(`${iv}.${tag}.${flipped}`), null);
 });
 
 test('geliştirme: ADDRESS_KEY yoksa uyarı verip yedek anahtarla çalışır', (t) => {

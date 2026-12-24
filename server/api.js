@@ -21,6 +21,7 @@ import {
   reconcileExpired,
   markCardPosted,
   slotLimitForSender,
+  findStampableCard,
   stampCardFor,
 } from './matching.js';
 import { isMailConfigured, sendStampedEmail } from './mailer.js';
@@ -405,9 +406,16 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   const LOGIN_ACCT_WINDOW = 300_000;
   const REGISTER_WINDOW = 600_000;
   const LIMIT = 10;
+  // Damga: üye başına 15 dakikada 8 BAŞARISIZ deneme; başarılı damga sayılmaz.
+  const STAMP_WINDOW = 900_000;
+  const STAMP_LIMIT = 8;
   setInterval(() => {
-    for (const key of [...failHits.keys()]) recentHits(key, 600_000);
+    for (const key of [...failHits.keys()]) recentHits(key, STAMP_WINDOW);
   }, 60_000).unref();
+
+  // Bilinmeyen e-postada da bir scrypt doğrulaması çalışsın diye sabit sahte özet:
+  // yanıt süresi hesabın var olup olmadığını ele vermez.
+  const DUMMY_PASSWORD_HASH = hashPassword(randomToken(24));
 
   // Son görülme zamanını tazeler. Hesap hareketsizlik kuralıyla (auto_rested_at dolu)
   // dinlenmeye alınmışsa tekrar aktif yapar; üyenin kendi seçtiği dinlenme korunur.
@@ -580,7 +588,9 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     }
 
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-    if (!user || user.is_demo || !verifyPassword(password, user.password_hash)) {
+    const canLogin = Boolean(user) && !user.is_demo;
+    const passwordOk = verifyPassword(password, canLogin ? user.password_hash : DUMMY_PASSWORD_HASH);
+    if (!canLogin || !passwordOk) {
       addHit(ipKey, LOGIN_IP_WINDOW);
       addHit(acctKey, LOGIN_ACCT_WINDOW);
       return res.status(401).json({ error: 'invalid_credentials' });
@@ -624,9 +634,14 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     const languages = cleanText(body.languages, 80);
     const bio = cleanText(body.bio, 400);
     const tastes = cleanText(body.tastes, 400);
-    const status = body.status === 'resting' ? 'resting' : 'active';
-    const matchScope = body.matchScope === 'domestic' ? 'domestic' : 'any';
-    const salonPublic = body.salonPublic === false ? 0 : 1;
+    // Gövdede hiç gönderilmeyen durum, kapsam ve duvar gizliliği olduğu gibi kalır:
+    // eksik alan dinlenen üyeyi uyandırmaz, gizli duvarı açmaz.
+    const status =
+      body.status === undefined ? req.user.status : body.status === 'resting' ? 'resting' : 'active';
+    const matchScope =
+      body.matchScope === undefined ? req.user.match_scope : body.matchScope === 'domestic' ? 'domestic' : 'any';
+    const salonPublic =
+      body.salonPublic === undefined ? (req.user.salon_public ? 1 : 0) : body.salonPublic === false ? 0 : 1;
     const travelCity = cleanText(body.travelCity, 80);
     const travelCountry = travelCity ? cleanText(body.travelCountry, 10).toUpperCase() || country : '';
 
@@ -771,7 +786,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       const code =
         result.error === 'profile_incomplete'
           ? 400
-          : result.error === 'slot_limit'
+          : result.error === 'slot_limit' || result.error === 'resting'
             ? 409
             : 404;
       return res.status(code).json(result);
@@ -792,6 +807,29 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
   router.post('/cards/stamp', requireAuth, express.json({ limit: '2mb' }), (req, res) => {
     const { code, note, photoDataUrl } = req.body ?? {};
+
+    const stampKey = `stamp:${req.user.id}`;
+    if (isOver(stampKey, STAMP_WINDOW, STAMP_LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    // Başkasına ait kod da "bulunamadı" döner (404): kodun var olup olmadığı söylenmez.
+    const stampFailed = (failure) => {
+      addHit(stampKey, STAMP_WINDOW);
+      const status =
+        failure.error === 'not_found'
+          ? 404
+          : failure.error === 'own_card'
+            ? 403
+            : failure.error === 'already_stamped'
+              ? 409
+              : 400;
+      return res.status(status).json(failure);
+    };
+
+    // Kod, fotoğraf diske yazılmadan önce doğrulanır: başarısız deneme dosya yazıp silmez.
+    const checked = findStampableCard(db, req.user, code);
+    if (checked.error) return stampFailed(checked);
+
     const saved = saveCardPhoto(photoDataUrl);
     if (!saved.ok) {
       return res.status(400).json({ error: saved.error });
@@ -808,17 +846,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       removeCardPhoto(saved.filename);
     }
 
-    if (result.error) {
-      const status =
-        result.error === 'not_found'
-          ? 404
-          : result.error === 'not_recipient' || result.error === 'own_card'
-            ? 403
-            : result.error === 'already_stamped'
-              ? 409
-              : 400;
-      return res.status(status).json(result);
-    }
+    if (result.error) return stampFailed(result);
 
     // Gönderene arka planda "Kartın ulaştı" e-postası gönder (RESEND_API_KEY varsa)
     const senderRow = db
@@ -880,6 +908,11 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
         .map((r) => r.card_id),
     );
     const homeCoords = resolveCityCoords(req.user.city || 'İstanbul', req.user.country || 'TR');
+    // Çıkış yeri kartın yola çıktığı şehirdir (yolculuk modu); boşsa gönderenin şehri kullanılır.
+    const originOf = (row, city, country) => ({
+      city: row.origin_city || city,
+      country: row.origin_country || country,
+    });
 
     const received = db
       .prepare(
@@ -890,22 +923,25 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
          ORDER BY c.stamped_at DESC`,
       )
       .all(req.user.id)
-      .map((row) => ({
-        id: row.id,
-        code: row.code,
-        direction: 'received',
-        peerName: row.peer_name,
-        peerCity: row.peer_city,
-        peerCountry: row.peer_country,
-        distanceKm: distanceKm(resolveCityCoords(row.peer_city, row.peer_country), homeCoords),
-        sentAt: row.sent_at,
-        stampedAt: row.stamped_at,
-        travelDays: daysBetween(row.sent_at, row.stamped_at || undefined),
-        thankYouNote: row.thank_you_note,
-        photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
-        photoMine: isPhotoMine(row, req.user.id),
-        isFavorite: favIds.has(row.id),
-      }));
+      .map((row) => {
+        const from = originOf(row, row.peer_city, row.peer_country);
+        return {
+          id: row.id,
+          code: row.code,
+          direction: 'received',
+          peerName: row.peer_name,
+          peerCity: from.city,
+          peerCountry: from.country,
+          distanceKm: distanceKm(resolveCityCoords(from.city, from.country), homeCoords),
+          sentAt: row.sent_at,
+          stampedAt: row.stamped_at,
+          travelDays: daysBetween(row.sent_at, row.stamped_at || undefined),
+          thankYouNote: row.thank_you_note,
+          photoUrl: row.photo_path ? `/uploads/${row.photo_path}` : null,
+          photoMine: isPhotoMine(row, req.user.id),
+          isFavorite: favIds.has(row.id),
+        };
+      });
 
     const sent = db
       .prepare(
@@ -924,7 +960,10 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
         peerName: row.peer_name,
         peerCity: row.peer_city,
         peerCountry: row.peer_country,
-        distanceKm: distanceKm(homeCoords, resolveCityCoords(row.peer_city, row.peer_country)),
+        distanceKm: distanceKm(
+          row.origin_city ? resolveCityCoords(row.origin_city, row.origin_country || req.user.country) : homeCoords,
+          resolveCityCoords(row.peer_city, row.peer_country),
+        ),
         sentAt: row.sent_at,
         stampedAt: row.stamped_at,
         travelDays: row.stamped_at ? daysBetween(row.sent_at, row.stamped_at) : daysBetween(row.sent_at),
@@ -945,21 +984,19 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
     const card = db
       .prepare(
-        `SELECT c.id, c.sender_id, c.recipient_id, c.status,
-                s.salon_public AS sender_public, r.salon_public AS recipient_public
+        `SELECT c.id, c.sender_id, c.recipient_id, c.status, r.salon_public AS recipient_public
          FROM cards c
-         INNER JOIN users s ON s.id = c.sender_id
          INNER JOIN users r ON r.id = c.recipient_id
          WHERE c.id = ?`,
       )
       .get(cardId);
 
-    if (!card) return res.status(404).json({ error: 'not_found' });
-    const isOwner = card.sender_id === req.user.id || card.recipient_id === req.user.id;
     // Yalnızca ulaşmış (damgalanmış) kartlar favorilenebilir; yoldaki kart alıcıya görünmez.
-    const isPublicStamped = card.sender_public === 1 || card.recipient_public === 1;
-    if (card.status !== 'stamped' || (!isOwner && !isPublicStamped)) {
-      return res.status(403).json({ error: 'forbidden' });
+    // Başkasının kartı sergi kuralıyla görünür: yalnızca ALICININ duvarı açıksa.
+    // Görülemeyen kart, hiç olmayan kartla aynı yanıtı alır: kartın var olduğu söylenmez.
+    const isOwner = card && (card.sender_id === req.user.id || card.recipient_id === req.user.id);
+    if (!card || card.status !== 'stamped' || (!isOwner && card.recipient_public !== 1)) {
+      return res.status(404).json({ error: 'not_found' });
     }
 
     const existing = db
@@ -1257,12 +1294,19 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     }
 
     const card = db
-      .prepare('SELECT id, sender_id, recipient_id, status, photo_path FROM cards WHERE id = ?')
+      .prepare(
+        `SELECT c.id, c.sender_id, c.recipient_id, c.status, c.photo_path, r.salon_public AS recipient_public
+         FROM cards c
+         INNER JOIN users r ON r.id = c.recipient_id
+         WHERE c.id = ?`,
+      )
       .get(cardId);
     if (!card) return res.status(404).json({ error: 'not_found' });
-    // Yoldaki kart yalnızca taraflarına görünür; başkası onu bildiremez.
+    // Kart taraflarına her zaman görünür; başkası yalnızca sergide görebildiği kartı bildirebilir
+    // (damgalanmış ve ALICININ duvarı açık). Görülemeyen kart, hiç olmayan kartla aynı yanıtı alır.
     const isPartyOfCard = card.sender_id === req.user.id || card.recipient_id === req.user.id;
-    if (card.status !== 'stamped' && !isPartyOfCard) return res.status(404).json({ error: 'not_found' });
+    const inGallery = card.status === 'stamped' && card.recipient_public === 1;
+    if (!isPartyOfCard && !inGallery) return res.status(404).json({ error: 'not_found' });
 
     db.prepare(`
       INSERT INTO card_reports (reporter_id, card_id, reason, details)

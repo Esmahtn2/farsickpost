@@ -155,6 +155,7 @@ export default function DeskPage({ lang, onNavigate }) {
     const code = res.data?.error;
     if (code === 'slot_limit') setError(t.slotFull);
     else if (code === 'no_recipients') setError(t.noRecipients);
+    else if (code === 'resting') setError(t.restingDraw);
     else if (code === 'profile_incomplete') onNavigate('/ledger?welcome=1');
     else setError(t.drawError);
   };
