@@ -177,3 +177,14 @@ node araclar/betikler/12-24-2026-yedek-yukle.mjs C:\yedekler\12-24-2026-iris-yed
 - Yerel sunucu geliştirme modunda uzak veritabanını yok sayar (yerel PGlite); bilerek bağlanmak için YEREL_UZAK_VERITABANI=1.
 - Bekleyenler: e-posta servisi (RESEND_API_KEY), üyenin dili (ulaştı postası hep Türkçe), askıdaki üyenin eski kartlarının sergide gizlenmesi, şifre sıfırlama ekranları ve panelin yeni sayfalarının gözle kontrolü, Vercel'in GitHub'a bağlanması.
 - Havuzda en az iki üye olmadan kimse kart çekemez ("no_recipients").
+
+## 24 Aralık ek 2: otomatik e-posta, üyenin dili, sergi
+
+- E-posta servisi kuruldu: Resend, Vercel üzerinden (ücretsiz plan). Alan adının DNS kayıtları Cloudflare'de (`send`, `rsend`, `resend._domainkey`); info@ adresini taşıyan eski kayıtlara dokunulmadı. Anahtar Vercel ayarlarında, depoda yok.
+- Gerçek bir davet e-postası henüz denenmedi. Deneme: siteden ön kayıt ol, panelden onayla, posta geliyor mu bak. Gelmezse panel bağlantıyı ekranda gösterir.
+- Üyenin dili: `users.ui_lang` (yalnızca yeni sütun). Kayıtta ve girişte yazılır; "kartın ulaştı" e-postası gönderenin dilinde gider.
+- Sergi: askıya alınan üyenin gönderdiği ve aldığı kartlar listede ve sayımda görünmez; kartlar silinmez, karşı tarafın defterinde kalır.
+- Gözle bakıldı (yerelde, uydurma veriyle): şifre yenileme ekranı, panelin Şikâyetler ve Üyeler sayfaları. Sorun çıkmadı.
+- Yedekler: data/ klasöründe sütun öncesi ve sonrası iki dosya daha; bekleme listesi satırları birebir aynı.
+- `www.sentbyiris.com` siteyi doğrudan açıyor, ana adrese yönlenmiyor. Vercel > Domains'ten "Redirect to sentbyiris.com" seçilebilir (isteğe bağlı).
+- Hâlâ bekleyenler: gerçek telefonda hikâye sayfası denemesi, kullanılmayan `world9m` klasörünün silinmesi (onay bekliyor), `deneme@example.com` ön kaydı, hukukçu kontrolü, tanıtım videosu planı, Reddit hesabı.
