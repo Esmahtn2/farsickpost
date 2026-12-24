@@ -1489,3 +1489,86 @@
     background: #010101;
   }
 }
+
+/* ---------- Nasıl işliyor: zarftan önce, karanlıkta üç adım ---------- */
+.story__how {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 8vw;
+  width: min(44rem, 84vw);
+  transform: translateY(-50%);
+  visibility: hidden;
+  color: #fff6e2;
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  pointer-events: none;
+}
+
+.story__how ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: adim;
+}
+
+.story__how li {
+  position: relative;
+  margin: 0 0 0.7em;
+  padding-left: 1.5em;
+  font-size: clamp(1.55rem, 2.7vw, 2.7rem);
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  counter-increment: adim;
+  text-wrap: balance;
+}
+
+.story__how li::before {
+  content: counter(adim);
+  position: absolute;
+  left: 0;
+  color: #d2392f;
+}
+
+.story__how ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story__how-title {
+  margin: 0 0 0.55em;
+  font-size: clamp(2.2rem, 4.6vw, 4.6rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.story__how--letters li {
+  padding-left: 0;
+  margin-bottom: 0.5em;
+  font-size: clamp(1.4rem, 2.3vw, 2.3rem);
+  line-height: 1.2;
+  color: rgba(255, 246, 226, 0.9);
+}
+
+.story__how--letters li::before {
+  content: none;
+}
+
+.story__how--flat {
+  position: static;
+  width: auto;
+  max-width: 40rem;
+  margin: 3rem auto;
+  padding: 0 1.25rem;
+  transform: none;
+  visibility: visible;
+}
+
+@media (max-width: 767px) {
+  .story__how {
+    top: 40%;
+    left: 9vw;
+    width: 82vw;
+  }
+
+}

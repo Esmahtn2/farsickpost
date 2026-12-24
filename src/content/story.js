@@ -12,7 +12,11 @@
 export const HOLD = 1.6;
 // TAIL: form açıldıktan sonra sahnenin yerinde kaldığı ek kaydırma (ekran). Kısa olunca telefonda tek parmak hareketi formu geçip alt bilgiye iniyordu.
 export const TAIL = 1.2;
-export const L = 29.95 + HOLD + TAIL; // toplam kaydırma uzunluğu (ekran)
+// HOW: "nasıl işliyor" açıklaması. Zarf ekrana gelmeden önceki karanlıkta iniş HOW.len ekran bekler, üç adım sırayla belirir.
+// at: beklemesiz zaman çizgisindeki yeri (verse6 söndükten sonra, verse5a başlamadan).
+// İki ekran: önce kartın üç adımı, sonra mektup arkadaşlığı. Her biri len / 2 ekran sürer.
+export const HOW = { at: 25.2, len: 4.4 };
+export const L = 29.95 + HOLD + HOW.len + TAIL; // toplam kaydırma uzunluğu (ekran)
 
 const A = '/assets/v2';
 
@@ -45,9 +49,10 @@ export const FILMS = {
   // açılış 0-28, Iris 29-83, yolcu 84-127, yazıcı 128-193, at 194-282 (seq/world7.json). Klip listesi değişirse kareler yeniden çıkarılmalı.
   // joins: yalnızca pelerin -> Iris (29). Mermer klipler zincirleme olduğu için birleşimleri sürekli; orada bekleme ya da yakınlaşma yok.
   // desk: bilgisayar kareleri (1600x900, saniyede 20; aynı zaman çizgisi, seq/world8.json). join: pelerin -> Iris kesmesinin ilk karesi.
+  // world9m = world7m + Iris ve yazıcı geniş planlarında geri çekilmiş kadraj (araclar/betikler/12-24-2026-world9m-kirp.cjs).
   // phone: telefon için DİKEY kareler (660x1080, 1080p kaynaktan kırpıldı; aynı 283 kare). Odak (MOBILE_FOCUS.world) kareye gömülü:
   // telefon dar bir şeridi 3,5 kat büyütmek yerine kareyi neredeyse bire bir gösterir. MOBILE_FOCUS.world değişirse kareler yeniden kırpılmalı.
-  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world7m`, w: 660, h: 1080, count: 283, join: 29 }, desk: { base: `${A}/seq/world8`, w: 1600, h: 900, count: 513, join: 51 }, count: 283, joins: [29], w: 1280, h: 720 },
+  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world9m`, w: 660, h: 1080, count: 283, join: 29 }, desk: { base: `${A}/seq/world8`, w: 1600, h: 900, count: 513, join: 51 }, count: 283, joins: [29], w: 1280, h: 720 },
   // Soğuk "Bugün" sahnesinden pelerin savrulur, perde açılır, sıcak pencere görünür.
   perde: { base: `${A}/seq/perde`, small: `${A}/seq/perde-s`, count: 64, w: 1280, h: 720 },
   eller: { base: `${A}/seq/eller-4k`, small: `${A}/seq/eller-s`, count: 72, w: 1280, h: 720 },
@@ -127,7 +132,7 @@ const TIMES = {
 /** Dünya filminin beklemesiz aralığı; kaydırmadan film konumuna geçiş Story.jsx içinde HOLD hesaba katılarak yapılır. */
 export const WORLD_SPAN = TIMES.world;
 const AFTER_CUT = 2; // kesme 1,9 civarında: bundan büyük zamanlar perdeden sonradır
-const later = (v) => (v > AFTER_CUT ? v + HOLD : v);
+const later = (v) => (v > AFTER_CUT ? v + HOLD : v) + (v > HOW.at ? HOW.len : 0);
 export const T = Object.fromEntries(Object.entries(TIMES).map(([key, v]) => [key, Array.isArray(v) ? v.map(later) : later(v)]));
 
 // Sahnenin üstünde beliren dev bölüm yazısı (Haberci, Yolcu…). false yapılırsa bölüm adı yalnızca üstteki akış çubuğunda görünür.
@@ -138,12 +143,12 @@ export const CHAPTER_WORDS = false;
 // Akış çubuğunun durakları: L'ye bölünerek bölümün yüzdesine çevrilir.
 export const STORY_STOPS = [
   { id: 'sky', numeral: 'I', selector: '.story', startAt: 0, targetAt: 0 },
-  { id: 'iris', numeral: 'II', selector: '.story', startAt: (2.3 + HOLD) / L, targetAt: (3.3 + HOLD) / L, wordLen: 0.45 },
-  { id: 'traveller', numeral: 'III', selector: '.story', startAt: (6.0 + HOLD) / L, targetAt: (6.8 + HOLD) / L },
-  { id: 'seal', numeral: 'IV', selector: '.story', startAt: (8.5 + HOLD) / L, targetAt: (9.4 + HOLD) / L },
-  { id: 'courier', numeral: 'V', selector: '.story', startAt: (13.3 + HOLD) / L, targetAt: (14.2 + HOLD) / L },
-  { id: 'invitation', numeral: 'VI', selector: '.story', startAt: (17.5 + HOLD) / L, targetAt: (24.9 + HOLD) / L },
-  { id: 'postcard', numeral: '✦', selector: '.story', startAt: (29.3 + HOLD) / L, targetAt: (29.55 + HOLD) / L, anchor: '#join' },
+  { id: 'iris', numeral: 'II', selector: '.story', startAt: later(2.3) / L, targetAt: later(3.3) / L, wordLen: 0.45 },
+  { id: 'traveller', numeral: 'III', selector: '.story', startAt: later(6.0) / L, targetAt: later(6.8) / L },
+  { id: 'seal', numeral: 'IV', selector: '.story', startAt: later(8.5) / L, targetAt: later(9.4) / L },
+  { id: 'courier', numeral: 'V', selector: '.story', startAt: later(13.3) / L, targetAt: later(14.2) / L },
+  { id: 'invitation', numeral: 'VI', selector: '.story', startAt: later(17.5) / L, targetAt: later(24.9) / L },
+  { id: 'postcard', numeral: '✦', selector: '.story', startAt: later(29.3) / L, targetAt: later(29.55) / L, anchor: '#join' },
 ];
 
 /**

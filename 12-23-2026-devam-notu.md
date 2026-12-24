@@ -129,3 +129,9 @@ Chrome yolu Windows'a göre yazılı. `.cjs` betikleri için `npm install --no-s
 | `12-23-2026-world7m-kirp.cjs` | Telefon için dikey kareler |
 | `12-23-2026-tuval-yap.cjs`, `12-23-2026-inis-birlestir.cjs` | Uzun iniş görselini uzatma ve birleştirme |
 | `12-23-2026-logo-son.html` | Logo dosyalarının kaynağı |
+
+## 24 Aralık ek: ana sayfada "nasıl işliyor" ve telefon kadrajı
+
+- Formdan önce iki ekran var: kartın üç adımı ve mektup arkadaşlığı. Metinler src/content/verses.js içinde (how, letters), süre src/content/story.js içindeki HOW.len.
+- Telefon kareleri artık seq/world9m: Iris ve yazıcı geniş planlarında kamera geri çekildi (araclar/betikler/12-24-2026-world9m-kirp.cjs).
+- Bekleyen: at sahnesi için dikey klip. Gemini'de üretilecek, kareler telefon dizisinin 212–260 arasına yerleşecek.

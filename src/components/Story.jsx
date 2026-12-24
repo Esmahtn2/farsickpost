@@ -12,7 +12,7 @@ import StoryOrnaments, { routeSlope, routeY } from './StoryOrnaments.jsx';
 import { createScrollVideo } from './scrollVideo.js';
 import { createDust, createEmbers, createPixelate } from './storyFx.js';
 import { MOBILE_QUERY, REDUCED_MOTION_QUERY } from '../content/paintings.js';
-import { ASSETS, CHAPTER_WORDS, DESCENT, FILMS, L, MOBILE_FOCUS, OPENING_STILL, OPENING_STILL_M, STORY_STOPS, T, CURTAIN, HOLD, WORLD_SPAN, VIDEOS, VIDEOS_MOBILE, VIDEO_MOBILE_SIZE, WORLD_TIME } from '../content/story.js';
+import { ASSETS, CHAPTER_WORDS, DESCENT, FILMS, L, MOBILE_FOCUS, OPENING_STILL, OPENING_STILL_M, STORY_STOPS, T, CURTAIN, HOLD, HOW, WORLD_SPAN, VIDEOS, VIDEOS_MOBILE, VIDEO_MOBILE_SIZE, WORLD_TIME } from '../content/story.js';
 import '../styles/story.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -235,6 +235,7 @@ function StoryPinned({ verses, ui, lang }) {
       ribbonPaths: [...root.querySelectorAll('.story__ribbon path')],
       anchor: q('#join'),
       embers: q('.story__embers'),
+      how: [...root.querySelectorAll('.story__how')].map((node) => ({ node, items: [...node.querySelectorAll('li, .story__how-title')] })),
     };
     const verseEls = {};
     root.querySelectorAll('[data-v]').forEach((node) => {
@@ -308,6 +309,7 @@ function StoryPinned({ verses, ui, lang }) {
     const curtain = el.tear
       ? createCurtain(el.tear, `${worldSpec.base}/${String(worldSpec.join - 1).padStart(3, '0')}.webp`, { w: worldSpec.w, h: worldSpec.h, folds: mobileQuery.matches ? 4 : 7 })
       : null;
+    const howAt = T.verse6[2] + (HOW.at - 25.0); // verse6 söndükten hemen sonra (kaydırılmış zaman çizgisinde)
     const cutAt = WORLD_SPAN[0] + ((worldSpec.join - 0.5) / (worldSpec.count - 1)) * (WORLD_SPAN[1] - WORLD_SPAN[0]);
     const perde = OLD ? bootLongFilm('perde', el.perdeCanvas, null) : null;
     const eller = OLD ? bootFilm('eller', el.ellerCanvas, el.ellerStill) : null;
@@ -671,7 +673,9 @@ function StoryPinned({ verses, ui, lang }) {
         if (di > 0) {
           el.inisWrap.style.opacity = di >= 1 ? '' : ease(di).toFixed(3);
           // Kayma çapraz geçiş biter bitmez tam hızla başlar, zarfa yaklaşırken yavaşlayıp durur.
-          const ut = seg(p, T.inis[0] + 0.35, T.inis[1]);
+          // "Nasıl işliyor" boyunca iniş karanlıkta bekler: konumdan o aralık çıkarılır.
+          const pd = p < howAt ? p : Math.max(howAt, p - HOW.len);
+          const ut = seg(pd, T.inis[0] + 0.35, T.inis[1] - HOW.len);
           const u = lerp(ut, 1 - (1 - ut) * (1 - ut), 0.65);
           const zoom = 1; // görselin ilk ekranı at klibinin gerçek son karesi: ölçek farkı yok
           // Kart çıkarken zarf aşağı çekilir (kartın arkasında kalır).
@@ -694,6 +698,24 @@ function StoryPinned({ verses, ui, lang }) {
         const gl = p < (OLD ? T.hands[1] : T.inis[0]) ? world.glow() : 0;
         el.leak.style.opacity = (gl * 0.8).toFixed(3);
         setVis(el.leak, gl > 0.005);
+      }
+
+      // Nasıl işliyor: üç adım sırayla belirir, okunacak kadar durur, zarf yaklaşmadan söner.
+      {
+        const half = HOW.len / 2;
+        el.how.forEach(({ node, items }, k) => {
+          const hp = p - howAt - k * half;
+          const out = 1 - seg(hp, half - 0.42, half - 0.06);
+          const on = hp > 0 && out > 0;
+          setVis(node, on);
+          if (!on) return;
+          node.style.opacity = out.toFixed(3);
+          items.forEach((item, i) => {
+            const a = ease(seg(hp, 0.06 + i * 0.3, 0.34 + i * 0.3));
+            item.style.opacity = a.toFixed(3);
+            item.style.transform = `translateY(${((1 - a) * 0.5).toFixed(3)}em)`;
+          });
+        });
       }
 
       // Kart ve form
@@ -1020,6 +1042,26 @@ function StoryPinned({ verses, ui, lang }) {
           </div>
         )}
 
+{ui.how && (
+          <>
+            <div className="story__how">
+              <ol>
+                {ui.how.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </div>
+            <div className="story__how story__how--letters">
+              <p className="story__how-title">{ui.letters.title}</p>
+              <ul>
+                {ui.letters.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
+
         <div className="story__card" inert={!ready}>
           <PostcardForm lang={lang} disabled={!ready} />
         </div>
@@ -1058,6 +1100,25 @@ function StoryFlat({ verses, ui, lang }) {
         </figure>
       ))}
       <div className="flat__form" id="join">
+{ui.how && (
+          <>
+            <div className="story__how story__how--flat">
+              <ol>
+                {ui.how.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </div>
+            <div className="story__how story__how--letters story__how--flat">
+              <p className="story__how-title">{ui.letters.title}</p>
+              <ul>
+                {ui.letters.lines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
         <PostcardForm lang={lang} />
       </div>
     </section>
