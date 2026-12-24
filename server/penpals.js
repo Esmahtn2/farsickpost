@@ -168,6 +168,7 @@ async function fillSuggestions(db, me, week) {
                     WHERE s.user_id = $1 AND s.suggested_id = u.id) AS seen_before
      FROM users u
      WHERE u.penpal_open = 1 AND u.status = 'active' AND u.id != $1
+       AND u.suspended_at IS NULL AND u.deleted_at IS NULL
        AND EXISTS (SELECT 1 FROM addresses a WHERE a.user_id = u.id)
        AND NOT EXISTS (SELECT 1 FROM penpal_suggestions s
                        WHERE s.user_id = $1 AND s.suggested_id = u.id AND s.week_key = $2)
@@ -218,6 +219,7 @@ async function listSuggestions(db, me) {
      INNER JOIN users u ON u.id = s.suggested_id
      WHERE s.user_id = $1 AND s.week_key = $2
        AND u.penpal_open = 1 AND u.status = 'active'
+       AND u.suspended_at IS NULL AND u.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM penpal_blocks b
                        WHERE (b.blocker_id = u.id AND b.blocked_id = $1)
                           OR (b.blocker_id = $1 AND b.blocked_id = u.id))
@@ -306,6 +308,7 @@ export async function penpalOverview(db, me) {
        FROM penpal_requests r
        INNER JOIN users u ON u.id = r.from_id
        WHERE r.to_id = $1 AND r.status = 'pending'
+         AND u.suspended_at IS NULL -- askıdaki üyenin isteği gösterilmez
        ORDER BY r.id DESC`,
       [me.id],
     )
@@ -389,7 +392,14 @@ export async function sendPenpalRequest(db, me, targetId, rawNote) {
   if (!suggested) fail('unavailable');
 
   const target = await db.get('SELECT * FROM users WHERE id = $1', [targetId]);
-  if (!target || !target.penpal_open || target.status !== 'active' || !(await hasAddress(db, target.id))) {
+  if (
+    !target ||
+    !target.penpal_open ||
+    target.status !== 'active' ||
+    target.suspended_at ||
+    target.deleted_at ||
+    !(await hasAddress(db, target.id))
+  ) {
     fail('unavailable');
   }
   if ((await isBlockedPair(db, me.id, target.id)) || (await pairHasMatch(db, me.id, target.id))) fail('unavailable');
@@ -426,6 +436,9 @@ export async function acceptPenpalRequest(db, me, requestId) {
   const request = await pendingRequestFor(db, me, requestId);
   if (!me.penpal_open) fail('not_open');
   if (!(await hasAddress(db, me.id))) fail('profile');
+  // Askıdaki üyeyle adres paylaşılmaz: isteği yokmuş gibi davranılır.
+  const sender = await db.get('SELECT suspended_at, deleted_at FROM users WHERE id = $1', [request.from_id]);
+  if (!sender || sender.suspended_at || sender.deleted_at) fail('not_found');
   if (
     (await isBlockedPair(db, me.id, request.from_id)) ||
     (await pairHasMatch(db, me.id, request.from_id)) ||

@@ -82,6 +82,33 @@
   width: 100%;
 }
 
+/* 18 yaş onayı: işaret kutusu solda, cümle yanında */
+.login-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.7rem;
+  align-items: start;
+  font-size: var(--fs-body);
+  line-height: var(--lh-tight);
+  cursor: pointer;
+}
+
+.login-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.2rem 0 0;
+  accent-color: var(--seal, #9e2b25);
+}
+
+/* Formun altındaki ikincil bağlantı ("Şifremi unuttum", "Girişe dön") ve üstündeki bilgi satırı */
+.login-aside {
+  margin: 1.2rem 0 0;
+}
+
+.login-notice {
+  margin: 0 0 1.4rem;
+}
+
 /* Giriş yap / Kayıt ol: kâğıdın üstünde iki eşit başlık */
 .login-tabs {
   display: grid;

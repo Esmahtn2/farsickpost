@@ -955,6 +955,24 @@
   margin-top: 1rem;
 }
 
+/* Hesap bölümü (verilerimi indir, hesabımı sil): ayarlar formunun altında, aynı aralıkla */
+.ledger-account {
+  display: grid;
+  gap: 1.6rem;
+  margin-top: 1.6rem;
+}
+
+.ledger-group__link {
+  justify-self: start;
+}
+
+.ledger-group__text {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
 @media (min-width: 861px) and (min-height: 760px) {
   .ledger-side {
     position: sticky;

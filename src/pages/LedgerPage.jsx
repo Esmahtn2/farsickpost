@@ -30,7 +30,7 @@ function Group({ id, title, hint, children }) {
   );
 }
 
-export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated, onNavigate }) {
+export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated, onAccountDeleted, onNavigate }) {
   const t = appCopy[lang].profile;
   const f = appCopy[lang].ledger; // alan etiketleri
   const countries = countryOptions(lang);
@@ -60,6 +60,24 @@ export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [copiedLink, setCopiedLink] = useState(false);
+  // Hesap silme: şifre sorulur; form profil formundan ayrıdır.
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const onDeleteAccount = async (event) => {
+    event.preventDefault();
+    if (deleting || !deletePassword) return;
+    setDeleting(true);
+    setDeleteError('');
+    const res = await apiRequest('/api/account', { method: 'DELETE', body: { password: deletePassword } });
+    setDeleting(false);
+    if (res.ok) {
+      onAccountDeleted?.();
+    } else {
+      setDeleteError(t.deleteErrors[res.data?.error] || t.deleteErrors.generic);
+    }
+  };
 
   const setField = (key) => (e) => {
     setForm((curr) => ({ ...curr, [key]: e.target.value }));
@@ -287,6 +305,45 @@ export default function LedgerPage({ lang, user, view = 'profile', onUserUpdated
 
             {actions}
           </form>
+
+          {/* Hesap: verileri indirme ve hesabı silme, profil formunun dışında */}
+          <div className="ledger-groups ledger-account">
+            <Group id="g-data" title={t.dataTitle} hint={t.dataHint}>
+              <a className="room-link ledger-group__link" href="/api/account/export" download="sentbyiris-verilerim.json">
+                {t.dataDownload}
+              </a>
+            </Group>
+
+            <Group id="g-delete" title={t.deleteTitle} hint={t.deleteHint}>
+              <form className="room-form" onSubmit={onDeleteAccount}>
+                <p className="ledger-group__text">{t.deleteBody}</p>
+                <div className="iris-field">
+                  <label htmlFor="l-delete-password">{t.deletePassword}</label>
+                  <input
+                    id="l-delete-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={deletePassword}
+                    onChange={(e) => {
+                      setDeletePassword(e.target.value);
+                      setDeleteError('');
+                    }}
+                    required
+                  />
+                </div>
+                <div className="room-actions">
+                  <button className="iris-btn iris-btn--secondary" type="submit" disabled={deleting || !deletePassword}>
+                    {deleting ? t.deleting : t.deleteSubmit}
+                  </button>
+                  {deleteError && (
+                    <p className="iris-error" role="alert">
+                      {deleteError}
+                    </p>
+                  )}
+                </div>
+              </form>
+            </Group>
+          </div>
         </div>
       </section>
     );

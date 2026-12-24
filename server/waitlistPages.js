@@ -1,7 +1,7 @@
 // Panelin sayfaları: sunucuda üretilen düz HTML, JavaScript yok.
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LABELS = { pending: 'Bekliyor', approved: 'Onaylı', rejected: 'Reddedildi' };
-const DATE = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul' });
+export const DATE = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul' });
 
 const STYLE = `
   :root { --zemin: #101a2e; --yuzey: #18253f; --cizgi: #2d3d5e; --yazi: #edf1f8; --soluk: #a9b6cf; --muhur: #b3272a; --onay: #8fd0a5; --red: #f0a09a; }
@@ -33,10 +33,25 @@ const STYLE = `
   .davet { max-width: 720px; display: grid; gap: 16px; }
   .davet p { margin: 0; color: var(--soluk); } .davet p b { color: var(--yazi); overflow-wrap: anywhere; }
   .davet textarea { font: 15px/1.5 ui-monospace, Consolas, monospace; color: var(--yazi); background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 6px; padding: 12px; width: 100%; resize: none; overflow-wrap: anywhere; word-break: break-all; }
+  .gezin { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+  .gezin [aria-current] { background: var(--cizgi); }
+  .satir { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  details[open] > summary { margin-bottom: 8px; }
   @media (max-width: 640px) { .kayit { grid-template-columns: 1fr; } }
 `;
 
-const page = (title, body) => `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${title}</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+export const page = (title, body) => `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${title}</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+
+/** Panelin üç sayfası arasındaki düz bağlantılar. current: 'liste' | 'sikayetler' | 'uyeler'. */
+export function panelNav(home, current) {
+  const link = (key, href, label) => `<a class="dugme" href="${esc(href)}"${key === current ? ' aria-current="page"' : ''}>${label}</a>`;
+  return `<nav class="gezin" aria-label="Panel sayfaları">${link('liste', home, 'Bekleme listesi')}${link('sikayetler', `${home}/sikayetler`, 'Şikâyetler')}${link('uyeler', `${home}/uyeler`, 'Üyeler')}</nav>`;
+}
+
+/** Başlık, çıkış düğmesi ve sayfa bağlantıları. */
+export function panelHeader(home, current, title) {
+  return `<header><h1>${esc(title)}</h1><form method="post" action="${esc(home)}/cikis"><button>Çıkış</button></form></header>${panelNav(home, current)}`;
+}
 
 export function loginPage({ home, message = '' }) {
   return page('Giriş', `<form class="giris" method="post" action="${esc(home)}/giris"><h1>Giriş</h1>
@@ -79,7 +94,7 @@ export function listPage({ home, totals, cities, rows, count, page: current, pag
       <div class="islem">${r.status !== 'approved' ? button(r.id, 'approved', 'Onayla') : ''}${r.status === 'approved' && !r.registered_at ? button(r.id, 'davet', 'Yeni davet bağlantısı') : ''}${r.status !== 'rejected' ? button(r.id, 'rejected', 'Reddet') : ''}${r.status !== 'pending' ? button(r.id, 'pending', 'Beklemeye al') : ''}
       <details><summary class="dugme">Sil</summary>${button(r.id, 'sil', 'Evet, kalıcı sil')}</details></div></article>`;
   const pages = Math.max(1, Math.ceil(count / pageSize));
-  return page('Bekleme listesi', `<header><h1>Bekleme listesi</h1><form method="post" action="${esc(home)}/cikis"><button>Çıkış</button></form></header>
+  return page('Bekleme listesi', `${panelHeader(home, 'liste', 'Bekleme listesi')}
     <ul class="ozet"><li><b>${esc(totals.total)}</b>toplam</li><li><b>${esc(totals.today)}</b>bugün</li><li><b>${esc(totals.pending)}</b>bekliyor</li><li><b>${esc(totals.approved)}</b>onaylı</li></ul>
     <form class="suz" method="get" action="${esc(home)}">
       <label>Durum<select name="durum"><option value="">Hepsi</option>${Object.entries(LABELS).map(([k, v]) => `<option value="${k}"${k === status ? ' selected' : ''}>${v}</option>`).join('')}</select></label>

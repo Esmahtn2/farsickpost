@@ -32,6 +32,25 @@ export const PGLITE_DIR = path.join(DATA_DIR, 'pglite');
 // Aynı anda uyanan iki sunucu örneği tabloları birlikte kurmaya kalkmasın diye kurulum boyunca tutulan kilit.
 const SCHEMA_LOCK = 742600124;
 
+/**
+ * Sonradan eklenen sütunlar. Hepsi "ADD COLUMN IF NOT EXISTS": var olan satırlara ve veriye dokunmaz.
+ * Yönetim paneli de (server/moderation.js) uygulama tabloları kuruluysa aynı listeyi çalıştırır.
+ */
+export const ADDITIVE_COLUMNS = [
+  // Hesabını silen üyenin satırı silinmez (kartlar ona bağlıdır); kişisel alanları boşaltılır ve bu an yazılır.
+  'ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ',
+  // Kayıtta verilen "18 yaşından büyüğüm" onayının zamanı.
+  'ALTER TABLE users ADD COLUMN IF NOT EXISTS adult_confirmed_at TIMESTAMPTZ',
+  // Panelden askıya alma: doluysa üye giriş yapamaz, çekilmez, önerilmez.
+  'ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ',
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_reason TEXT NOT NULL DEFAULT ''",
+  // magic_tokens artık şifre sıfırlama bağlantılarını tutar (yalnızca SHA-256 özeti, 60 dakika, tek kullanım).
+  "ALTER TABLE magic_tokens ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'reset'",
+  // Alıcı hesabını silerse kartın vardığı şehir kartta kalır: gönderenin defteri, haritası ve kilometresi değişmez.
+  'ALTER TABLE cards ADD COLUMN IF NOT EXISTS dest_city TEXT',
+  'ALTER TABLE cards ADD COLUMN IF NOT EXISTS dest_country TEXT',
+];
+
 const SCHEMA = [
   `SELECT pg_advisory_xact_lock(${SCHEMA_LOCK})`,
 
@@ -215,8 +234,9 @@ const SCHEMA = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
 
-  // İleride yeni sütun gerekirse buraya yalnızca şu biçimde eklenir (var olan veriye dokunmaz):
+  // İleride yeni sütun gerekirse ADDITIVE_COLUMNS listesine yalnızca şu biçimde eklenir (var olan veriye dokunmaz):
   //   'ALTER TABLE users ADD COLUMN IF NOT EXISTS yeni_sutun TEXT',
+  ...ADDITIVE_COLUMNS,
 ];
 
 /** Tabloları kurar. Tek istekte, tek işlem (transaction) içinde çalışır; var olan veriye dokunmaz. */

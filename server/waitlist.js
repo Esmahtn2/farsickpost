@@ -12,6 +12,7 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { invitePage, loginPage, listPage } from './waitlistPages.js';
+import { mountModeration } from './moderation.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
@@ -83,7 +84,16 @@ export async function checkInvite(pool, token) {
 /** Daveti kullanılmış işaretler. Tek sorguda yapılır: aynı bağlantı iki kez kullanılamaz. Kullanıldıysa { email, lang }, değilse null. */
 export async function consumeInvite(pool, token) {
   if (typeof token !== 'string' || !INVITE_RE.test(token)) return null;
-  const d = await ensureSchema(pool);
+  return consumeInviteIn(await ensureSchema(pool), token);
+}
+
+/**
+ * consumeInvite'ın tablo kurulumu yapmayan hâli: açık bir işlemin (transaction) içinde çağrılır.
+ * Kayıt, daveti ve yeni üyeyi aynı işlemde yazar; hesap açılamazsa davet de kullanılmamış kalır.
+ * d: { query(sql, params) → { rows } }.
+ */
+export async function consumeInviteIn(d, token) {
+  if (typeof token !== 'string' || !INVITE_RE.test(token)) return null;
   const { rows } = await d.query("UPDATE waitlist SET registered_at = now() WHERE invite_hash = $1 AND status = 'approved' AND registered_at IS NULL RETURNING email, lang", [inviteHash(token)]);
   return rows[0] ? { email: rows[0].email, lang: rows[0].lang } : null;
 }
@@ -276,6 +286,9 @@ export function createWaitlistRouter({ getDb, env = process.env }) {
     res.setHeader('Content-Disposition', 'attachment; filename="bekleme-listesi.csv"');
     res.type('text/csv; charset=utf-8').send(`\ufeff${lines.map((l) => l.map(cell).join(';')).join('\r\n')}`);
   }));
+
+  // Şikâyetler ve üyeler: aynı oturum, aynı Origin denetimi, aynı başlıklar.
+  mountModeration(panel, { guard, home, linkOrigin: inviteOrigin });
 
   panel.post('/cikis', (req, res) => {
     setCookie(req, res, '', 0);

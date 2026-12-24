@@ -178,6 +178,8 @@ export default function App() {
         loaded: true,
         user: res.ok && res.data.authenticated ? res.data.user : null,
         devMode: Boolean(res.data?.devMode),
+        // Hesap askıya alındıysa giriş sayfası nedenini söyler.
+        suspended: Boolean(res.data?.suspended),
       });
     });
     return () => {
@@ -208,9 +210,19 @@ export default function App() {
     [navigate],
   );
 
+  // Şifre yenilendiğinde ya da hesap silindiğinde sunucu oturumu kapatır; arayüz de üyeyi unutur.
+  const onSignedOut = useCallback(() => setAuth((curr) => ({ ...curr, user: null })), []);
+  const onAccountDeleted = useCallback(() => {
+    setAuth((curr) => ({ ...curr, user: null }));
+    navigate('/login?silindi=1');
+  }, [navigate]);
+
   if (!isAppRoute) {
     return <LandingPage lang={lang} setLang={setLang} onNavigate={navigate} />;
   }
+
+  // Şifre yenileme bağlantısı, giriş yapmış üyede de yeni şifre formunu açar.
+  const isResetLink = path === '/login' && new URLSearchParams(window.location.search).has('sifirla');
 
   let content = null;
   if (salonHandle) {
@@ -220,8 +232,10 @@ export default function App() {
     content = <PrintPage lang={lang} />;
   } else if (!auth.loaded) {
     content = <p className="iris-lead">…</p>;
-  } else if (!auth.user) {
-    content = <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} />;
+  } else if (!auth.user || isResetLink) {
+    content = (
+      <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} onSignedOut={onSignedOut} suspended={Boolean(auth.suspended)} />
+    );
   } else if (path === '/gallery') {
     // Sergi yalnızca giriş yapmış üyelere açık (sunucu da /api/gallery için giriş ister).
     content = <GalleryPage lang={lang} user={auth.user} onNavigate={navigate} />;
@@ -247,6 +261,7 @@ export default function App() {
         lang={lang}
         user={auth.user}
         onUserUpdated={(user) => setAuth((curr) => ({ ...curr, user }))}
+        onAccountDeleted={onAccountDeleted}
         onNavigate={navigate}
       />
     );

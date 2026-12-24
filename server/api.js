@@ -25,11 +25,11 @@ import {
   findStampableCard,
   stampCardFor,
 } from './matching.js';
-import { isMailConfigured, sendStampedEmail } from './mailer.js';
+import { isMailConfigured, sendPasswordResetEmail, sendStampedEmail } from './mailer.js';
 import { stripImageMetadata } from './imageClean.js';
 import { pickPrompt } from './prompts.js';
 import { distanceKm, resolveCityCoords } from './atlas.js';
-import { checkInvite, consumeInvite } from './waitlist.js';
+import { checkInvite, consumeInviteIn } from './waitlist.js';
 import { buildStampBook, continentOf, longestMonthStreak, markStampsSeen, syncEarnedStamps } from './stamps.js';
 import {
   acceptPenpalRequest,
@@ -56,6 +56,11 @@ const SESSION_COOKIE = 'iris_session';
 const SESSION_DAYS = 30;
 const MAX_IMAGE_BYTES = 1_200_000;
 const PHOTO_NAME_RE = /^[a-z0-9-]{1,80}\.(jpg|png|webp)$/;
+// Şifre sıfırlama bağlantısı: 32 rastgele bayt (base64url), 60 dakika geçerli, tek kullanımlık.
+const RESET_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+export const RESET_MINUTES = 60;
+// Hesabını silen üyenin satırında kalan, kimseye ait olmayan e-posta alanı; bu alanla kayıt olunamaz.
+const TOMBSTONE_DOMAIN = '@silindi.invalid';
 
 /** Kullanıcıdan gelen kimlik INTEGER sütununa sığan pozitif bir tam sayı mı? */
 const isId = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
@@ -171,7 +176,8 @@ async function buildAtlasData(db, user, { includeTraveling = true, viewerId = nu
   const rows = await db.all(
     `SELECT c.*,
             s.display_name AS sender_name, s.city AS sender_city, s.country AS sender_country,
-            r.display_name AS recipient_name, r.city AS recipient_city, r.country AS recipient_country,
+            r.display_name AS recipient_name,
+            COALESCE(c.dest_city, r.city) AS recipient_city, COALESCE(c.dest_country, r.country) AS recipient_country,
             s.salon_public AS sender_public, r.salon_public AS recipient_public
      FROM cards c
      INNER JOIN users s ON s.id = c.sender_id
@@ -374,6 +380,29 @@ function daysBetween(isoA, isoB = new Date().toISOString()) {
   return Math.max(0, Math.floor((b - a) / 86_400_000));
 }
 
+/** Şifre kuralı (kayıt ve sıfırlama için aynı): 8-128 karakter. */
+const validPassword = (password) => typeof password === 'string' && password.length >= 8 && password.length <= 128;
+
+// E-posta gönderimi yanıttan önce en çok bu kadar beklenir.
+const MAIL_WAIT_MS = 4000;
+
+/** Sözü en çok ms kadar bekler; süre dolarsa ya da söz hata verirse sessizce devam eder. */
+async function withTimeout(promise, ms) {
+  let timer;
+  try {
+    await Promise.race([
+      promise,
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, ms);
+      }),
+    ]);
+  } catch {
+    // E-posta hatası isteği başarısız kılmaz.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Kart fotoğraflarını veritabanından sunar: GET /uploads/<dosya adı>.
  * Dosya adı katı bir kalıba uymak zorundadır; klasör ayırıcısı ya da ".." içeren ad hiç aranmaz.
@@ -430,6 +459,9 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
   const LOGIN_ACCT_WINDOW = 300_000;
   const REGISTER_WINDOW = 600_000;
   const LIMIT = 10;
+  // Şifre sıfırlama: IP başına 15 dakikada 10 istek, hesap başına 15 dakikada 3 istek.
+  const RESET_WINDOW = 900_000;
+  const RESET_ACCT_LIMIT = 3;
   // Damga: üye başına 15 dakikada 8 BAŞARISIZ deneme; başarılı damga sayılmaz.
   const STAMP_WINDOW = 900_000;
   const STAMP_LIMIT = 8;
@@ -475,15 +507,25 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
       [hashToken(raw)],
     );
 
-    if (session) {
-      req.user = session;
-      await touchUser(session);
+    // Hesabını silmiş üyenin oturumu yok sayılır. Askıdaki üye de oturumsuz sayılır;
+    // ama giriş isteyen uçlar ona 403 "suspended" döner ki arayüz nedenini söyleyebilsin.
+    if (session && !session.deleted_at) {
+      if (session.suspended_at) {
+        req.suspended = true;
+      } else {
+        req.user = session;
+        await touchUser(session);
+      }
     }
     return next();
   });
 
   const requireAuth = (req, res, next) => {
-    if (!req.user) return res.status(401).json({ error: 'unauthorized' });
+    if (!req.user) {
+      return req.suspended
+        ? res.status(403).json({ error: 'suspended' })
+        : res.status(401).json({ error: 'unauthorized' });
+    }
     return next();
   };
 
@@ -540,20 +582,28 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     const displayName = cleanText(req.body?.displayName, 60);
 
     // Denetim karakteri (ör. NUL) taşıyan adres PostgreSQL'e hiç gönderilmez.
-    if (email.length > 254 || !EMAIL_RE.test(email) || email.search(CONTROL_RE) !== -1) {
+    if (
+      email.length > 254 ||
+      !EMAIL_RE.test(email) ||
+      email.search(CONTROL_RE) !== -1 ||
+      email.endsWith(TOMBSTONE_DOMAIN)
+    ) {
       return res.status(400).json({ error: 'email' });
     }
-    if (password.length < 8 || password.length > 128) {
+    if (!validPassword(password)) {
       return res.status(400).json({ error: 'password' });
     }
     if (displayName && displayName.length < 2) {
       return res.status(400).json({ error: 'displayName' });
     }
+    // 18 yaş onayı işaretlenmeden hesap açılmaz.
+    if (req.body?.adult !== true) {
+      return res.status(400).json({ error: 'adult' });
+    }
 
-    let pool = null;
     if (inviteToken) {
       try {
-        pool = await getWaitlistDb();
+        const pool = await getWaitlistDb();
         // Davet yalnızca gönderildiği e-posta adresiyle kullanılabilir.
         const invite = pool ? await checkInvite(pool, inviteToken) : null;
         if (!invite || invite.email.toLowerCase() !== email) {
@@ -570,31 +620,31 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
       return res.status(409).json({ error: 'email_taken' });
     }
 
-    if (inviteToken) {
-      // Davet, hesap açılmadan önce tek sorguda tüketilir: aynı bağlantıyla ikinci hesap açılamaz.
-      try {
-        if (!(await consumeInvite(pool, inviteToken))) {
-          return res.status(403).json({ error: 'invite_invalid' });
-        }
-      } catch (err) {
-        console.error('[auth] davet tüketilemedi:', err.code || err.name);
-        return res.status(503).json({ error: 'generic' });
-      }
-    }
-
+    // Davet ve yeni üye TEK işlemde yazılır (bekleme listesi uygulamayla aynı veritabanındadır):
+    // hesap açılamazsa davet de kullanılmamış kalır, aynı bağlantıyla ikinci hesap da açılamaz.
+    const handle = await makeHandle(db, email);
+    const passwordHash = hashPassword(password);
     let user;
     try {
-      const handle = await makeHandle(db, email);
-      const passwordHash = hashPassword(password);
-      user = await db.get(
-        'INSERT INTO users (email, password_hash, handle, display_name) VALUES ($1, $2, $3, $4) RETURNING *',
-        [email, passwordHash, handle, displayName],
-      );
+      user = await db.tx(async (t) => {
+        if (inviteToken && !(await consumeInviteIn({ query: (sql, params) => t.run(sql, params) }, inviteToken))) {
+          return null;
+        }
+        return t.get(
+          `INSERT INTO users (email, password_hash, handle, display_name, adult_confirmed_at)
+           VALUES ($1, $2, $3, $4, now())
+           RETURNING *`,
+          [email, passwordHash, handle, displayName],
+        );
+      });
     } catch (err) {
-      // Davet tüketildi ama hesap açılamadı: panelden yeni bağlantı üretilmesi gerekir.
-      if (inviteToken) console.error('[auth] davet tüketildi ama hesap açılamadı:', err.code || err.name);
+      // Aynı anda gelen ikinci kayıt: e-posta benzersizlik kuralına takılır, işlem geri alınır, davet yanmaz.
+      if (err?.code === '23505' && (await db.get('SELECT 1 AS x FROM users WHERE email = $1', [email]))) {
+        return res.status(409).json({ error: 'email_taken' });
+      }
       throw err;
     }
+    if (!user) return res.status(403).json({ error: 'invite_invalid' });
 
     await createSession(res, user.id);
     return res.status(201).json({ ok: true, user: await serializeUser(db, user) });
@@ -617,7 +667,7 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     }
 
     const user = await db.get('SELECT * FROM users WHERE email = $1', [email]);
-    const canLogin = Boolean(user) && !user.is_demo;
+    const canLogin = Boolean(user) && !user.is_demo && !user.deleted_at;
     const passwordOk = verifyPassword(password, canLogin ? user.password_hash : DUMMY_PASSWORD_HASH);
     if (!canLogin || !passwordOk) {
       await addHit(ipKey);
@@ -625,8 +675,15 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
       return res.status(401).json({ error: 'invalid_credentials' });
     }
 
+    // Askıdaki üye giremez. Bu yanıt yalnızca doğru şifreden sonra döner; hesabın varlığını ele vermez.
+    if (user.suspended_at) {
+      return res.status(403).json({ error: 'suspended' });
+    }
+
     // Girişte son görülme tazelenir; hareketsizlikten dinlenmeye alınmış hesap geri açılır.
     await touchUser(user);
+    // Üyenin süresi dolmuş eski oturumları temizlenir.
+    await db.run('DELETE FROM sessions WHERE user_id = $1 AND expires_at <= now()', [user.id]);
     await createSession(res, user.id);
     return res.json({ ok: true, user: await serializeUser(db, user) });
   });
@@ -642,13 +699,346 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
 
   router.get('/auth/me', async (req, res) => {
     if (!req.user) {
-      return res.json({ authenticated: false, devMode: process.env.NODE_ENV !== 'production' });
+      return res.json({
+        authenticated: false,
+        devMode: process.env.NODE_ENV !== 'production',
+        ...(req.suspended ? { suspended: true } : {}),
+      });
     }
     return res.json({
       authenticated: true,
       devMode: process.env.NODE_ENV !== 'production',
       user: await serializeUser(db, req.user),
     });
+  });
+
+  /* -------------------- Şifre sıfırlama -------------------- */
+
+  // Sıfırlama e-postasındaki bağlantının başı. İstekteki Host başlığına güvenilmez (bağlantı başka bir
+  // siteye yönlendirilebilirdi): yayında yalnızca APP_ORIGIN kullanılır, tanımlı değilse e-posta gönderilmez.
+  const resetOrigin = (req) => {
+    try {
+      const url = new URL(String(process.env.APP_ORIGIN || '').trim());
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin;
+    } catch {
+      /* tanımlı değil ya da bozuk */
+    }
+    return process.env.NODE_ENV === 'production' ? null : `${req.protocol}://${req.headers.host}`;
+  };
+
+  // Yanıt her zaman aynıdır ({ ok: true }): hesabın var olup olmadığı söylenmez.
+  // Tek istisna, hesaptan bağımsız olan IP sınırıdır (429).
+  router.post('/auth/reset/request', express.json({ limit: '5kb' }), async (req, res) => {
+    const ipKey = `reset-ip:${req.ip}`;
+    if (await isOver(ipKey, RESET_WINDOW, LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    await addHit(ipKey);
+
+    const email = String(req.body?.email || '')
+      .trim()
+      .toLowerCase();
+    if (email.length > 254 || !EMAIL_RE.test(email) || email.search(CONTROL_RE) !== -1) {
+      return res.json({ ok: true });
+    }
+    // Hesap başına sınır, hesap olsa da olmasa da aynı biçimde sayılır ve aynı yanıtı verir.
+    const acctKey = `reset-acct:${email}`;
+    if (await isOver(acctKey, RESET_WINDOW, RESET_ACCT_LIMIT)) {
+      return res.json({ ok: true });
+    }
+    await addHit(acctKey);
+
+    const user = await db.get('SELECT id, email, is_demo, deleted_at, suspended_at FROM users WHERE email = $1', [email]);
+    if (!user || user.is_demo || user.deleted_at || user.suspended_at) {
+      return res.json({ ok: true });
+    }
+
+    // Veritabanında yalnızca bağlantının SHA-256 özeti durur. Süresi çoktan dolmuş bağlantılar temizlenir.
+    const token = randomToken(32);
+    await db.run("DELETE FROM magic_tokens WHERE purpose = 'reset' AND expires_at < now() - interval '1 day'");
+    await db.run(
+      `INSERT INTO magic_tokens (token_hash, email, purpose, expires_at)
+       VALUES ($1, $2, 'reset', now() + make_interval(mins => $3::int))`,
+      [hashToken(token), user.email, RESET_MINUTES],
+    );
+
+    const origin = resetOrigin(req);
+    if (isMailConfigured() && !origin) {
+      console.error('[auth] APP_ORIGIN tanımlı değil: şifre sıfırlama e-postası gönderilmedi.');
+    } else if (isMailConfigured()) {
+      // Dil: isteğin geldiği arayüzün dili; yoksa üyenin bekleme listesine yazıldığı dil.
+      let lang = ['tr', 'en'].includes(req.body?.lang) ? req.body.lang : '';
+      if (!lang) {
+        try {
+          const pool = await getWaitlistDb();
+          const row = pool ? (await pool.query('SELECT lang FROM waitlist WHERE email = $1', [user.email])).rows[0] : null;
+          lang = row?.lang === 'en' ? 'en' : 'tr';
+        } catch {
+          lang = 'tr';
+        }
+      }
+      // Yanıttan önce beklenir (sunucusuz ortam yarım gönderimi dondurur); hata isteği başarısız kılmaz.
+      await withTimeout(
+        sendPasswordResetEmail({ to: user.email, resetLink: `${origin}/login?sifirla=${token}`, lang }),
+        MAIL_WAIT_MS,
+      );
+    }
+    return res.json({ ok: true });
+  });
+
+  // Bağlantı bir kez çalışır: yeni şifre yazılır, üyenin BÜTÜN oturumları kapanır, giriş yapılmaz.
+  router.post('/auth/reset/confirm', express.json({ limit: '5kb' }), async (req, res) => {
+    const ipKey = `reset-confirm:${req.ip}`;
+    if (await isOver(ipKey, RESET_WINDOW, LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    const password = req.body?.password;
+    if (!validPassword(password)) {
+      return res.status(400).json({ error: 'password' });
+    }
+    const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+    const passwordHash = RESET_TOKEN_RE.test(token) ? hashPassword(password) : '';
+
+    const done =
+      Boolean(passwordHash) &&
+      (await db.tx(async (t) => {
+        // Tek korumalı UPDATE: aynı bağlantıyla aynı anda gelen iki istekten yalnızca biri geçer.
+        const used = await t.get(
+          `UPDATE magic_tokens SET used_at = now()
+           WHERE token_hash = $1 AND purpose = 'reset' AND used_at IS NULL AND expires_at > now()
+           RETURNING email`,
+          [hashToken(token)],
+        );
+        if (!used) return false;
+        const user = await t.get(
+          'UPDATE users SET password_hash = $1 WHERE email = $2 AND is_demo = 0 AND deleted_at IS NULL RETURNING id',
+          [passwordHash, used.email],
+        );
+        if (!user) return false;
+        await t.run('DELETE FROM sessions WHERE user_id = $1', [user.id]);
+        // Aynı hesap için bekleyen öteki sıfırlama bağlantıları da geçersiz olur.
+        await t.run("DELETE FROM magic_tokens WHERE email = $1 AND purpose = 'reset' AND used_at IS NULL", [used.email]);
+        return true;
+      }));
+
+    if (!done) {
+      await addHit(ipKey);
+      return res.status(400).json({ error: 'reset_invalid' });
+    }
+    return res.json({ ok: true });
+  });
+
+  /* -------------------- Hesap: verilerimi indir, hesabımı sil -------------------- */
+
+  // Üyenin kendi verileri, tek JSON dosyası. Başka hiçbir üyenin e-postası ya da adresi yer almaz;
+  // yolda olan kartların alıcı adresi (masada zaten görünür) de dosyaya yazılmaz.
+  router.get('/account/export', requireAuth, async (req, res) => {
+    const me = req.user;
+    const addrRow = await db.get('SELECT encrypted_payload, updated_at FROM addresses WHERE user_id = $1', [me.id]);
+    const photoUrl = (row) => (row.photo_path ? `/uploads/${row.photo_path}` : null);
+
+    const sent = await db.all(
+      `SELECT c.code, c.status, c.sent_at, c.posted_at, c.stamped_at, c.expired_at, c.origin_city, c.origin_country,
+              c.thank_you_note, c.photo_path, c.prompt_tr, c.prompt_en,
+              COALESCE(c.dest_city, r.city) AS to_city, COALESCE(c.dest_country, r.country) AS to_country
+       FROM cards c INNER JOIN users r ON r.id = c.recipient_id
+       WHERE c.sender_id = $1 ORDER BY c.sent_at`,
+      [me.id],
+    );
+    // Gelen kartlardan yalnızca damgalananlar: yoldaki kartın kodu, kart eline ulaşmadan alıcıya gösterilmez.
+    const received = await db.all(
+      `SELECT c.code, c.status, c.sent_at, c.stamped_at, c.thank_you_note, c.photo_path,
+              CASE WHEN c.origin_city <> '' THEN c.origin_city ELSE s.city END AS from_city,
+              CASE WHEN c.origin_country <> '' THEN c.origin_country ELSE s.country END AS from_country
+       FROM cards c INNER JOIN users s ON s.id = c.sender_id
+       WHERE c.recipient_id = $1 AND c.status = 'stamped' ORDER BY c.stamped_at`,
+      [me.id],
+    );
+    const stamps = await db.all('SELECT stamp_id, earned_at FROM user_stamps WHERE user_id = $1 ORDER BY earned_at', [me.id]);
+    const favorites = await db.all(
+      `SELECT c.code, f.created_at FROM card_favorites f INNER JOIN cards c ON c.id = f.card_id
+       WHERE f.user_id = $1 ORDER BY f.created_at`,
+      [me.id],
+    );
+    const matches = await db.all(
+      `SELECT m.status, m.created_at, m.closed_at, u.display_name, u.city, u.country
+       FROM penpal_matches m
+       INNER JOIN users u ON u.id = CASE WHEN m.user_a = $1 THEN m.user_b ELSE m.user_a END
+       WHERE m.user_a = $1 OR m.user_b = $1 ORDER BY m.id`,
+      [me.id],
+    );
+    const requestsSent = await db.all(
+      'SELECT note, status, created_at FROM penpal_requests WHERE from_id = $1 ORDER BY id',
+      [me.id],
+    );
+
+    const data = {
+      exportedAt: new Date().toISOString(),
+      profile: {
+        email: me.email,
+        handle: me.handle,
+        displayName: me.display_name,
+        city: me.city,
+        country: me.country,
+        languages: me.languages,
+        bio: me.bio,
+        tastes: me.tastes,
+        createdAt: me.created_at,
+        adultConfirmedAt: me.adult_confirmed_at || null,
+      },
+      address: decryptAddress(addrRow?.encrypted_payload),
+      settings: {
+        status: me.status,
+        matchScope: me.match_scope,
+        salonPublic: Boolean(me.salon_public),
+        travelCity: me.travel_city || '',
+        travelCountry: me.travel_country || '',
+      },
+      cardsSent: sent.map((row) => ({
+        code: row.code,
+        status: row.status,
+        drawnAt: row.sent_at,
+        postedAt: row.posted_at,
+        stampedAt: row.stamped_at,
+        expiredAt: row.expired_at,
+        fromCity: row.origin_city || me.city,
+        fromCountry: row.origin_country || me.country,
+        toCity: row.to_city,
+        toCountry: row.to_country,
+        prompt: { tr: row.prompt_tr, en: row.prompt_en },
+        noteReceived: row.thank_you_note,
+        photoUrl: photoUrl(row),
+      })),
+      cardsReceived: received.map((row) => ({
+        code: row.code,
+        status: row.status,
+        sentAt: row.sent_at,
+        stampedAt: row.stamped_at,
+        fromCity: row.from_city,
+        fromCountry: row.from_country,
+        noteWritten: row.thank_you_note,
+        photoUrl: photoUrl(row),
+      })),
+      stamps: stamps.map((row) => ({ id: row.stamp_id, earnedAt: row.earned_at })),
+      favorites: favorites.map((row) => ({ code: row.code, addedAt: row.created_at })),
+      penpals: {
+        settings: {
+          open: Boolean(me.penpal_open),
+          consentAt: me.penpal_consent_at || null,
+          languages: (() => {
+            try {
+              return JSON.parse(me.penpal_languages || '[]');
+            } catch {
+              return [];
+            }
+          })(),
+          length: me.penpal_length,
+          pace: me.penpal_pace,
+        },
+        matches: matches.map((row) => ({
+          status: row.status,
+          matchedAt: row.created_at,
+          closedAt: row.closed_at,
+          name: row.display_name,
+          city: row.city,
+          country: row.country,
+        })),
+        requestsSent: requestsSent.map((row) => ({ note: row.note, status: row.status, sentAt: row.created_at })),
+      },
+    };
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="sentbyiris-verilerim.json"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(JSON.stringify(data, null, 2));
+  });
+
+  // Hesap silme. Üyenin satırı silinmez, çünkü başkalarının kartları ona bağlıdır: adres ve profil o an
+  // silinir, satır adsız bir "ayrılan üye" kaydına döner. Karşılıklı gidip gelmiş kartlar öteki üyelerin
+  // defterinde, haritasında ve kilometresinde olduğu gibi kalır.
+  router.delete('/account', requireAuth, express.json({ limit: '5kb' }), async (req, res) => {
+    const key = `delete:${req.user.id}`;
+    if (await isOver(key, LOGIN_ACCT_WINDOW, LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    if (!verifyPassword(String(req.body?.password || ''), req.user.password_hash)) {
+      await addHit(key);
+      return res.status(403).json({ error: 'invalid_credentials' });
+    }
+
+    const id = req.user.id;
+    await db.tx(async (t) => {
+      const me = await t.get('SELECT * FROM users WHERE id = $1 FOR UPDATE', [id]);
+      if (!me || me.deleted_at) return;
+
+      await t.run('DELETE FROM addresses WHERE user_id = $1', [id]);
+      await t.run('DELETE FROM sessions WHERE user_id = $1', [id]);
+      await t.run('DELETE FROM card_favorites WHERE user_id = $1', [id]);
+      await t.run("DELETE FROM magic_tokens WHERE email = $1 AND used_at IS NULL", [me.email]);
+
+      // Mektup arkadaşlığı: açık eşleşmeler kapanır (karşı taraf adresi artık görmez), gerisi silinir.
+      await t.run(
+        `UPDATE penpal_matches SET status = 'closed', closed_at = now(), closed_by = $1
+         WHERE status = 'open' AND (user_a = $1 OR user_b = $1)`,
+        [id],
+      );
+      await t.run('DELETE FROM penpal_suggestions WHERE user_id = $1 OR suggested_id = $1', [id]);
+      await t.run('DELETE FROM penpal_requests WHERE from_id = $1 OR to_id = $1', [id]);
+      await t.run('DELETE FROM penpal_blocks WHERE blocker_id = $1 OR blocked_id = $1', [id]);
+
+      // Üyenin KENDİ eklediği fotoğraflar silinir (photo_by boşsa eski kayıt: alıcı eklemiştir).
+      const photos = await t.all(
+        'SELECT id, photo_path FROM cards WHERE photo_path IS NOT NULL AND COALESCE(photo_by, recipient_id) = $1',
+        [id],
+      );
+      for (const photo of photos) {
+        await t.run('DELETE FROM card_photos WHERE filename = $1', [photo.photo_path]);
+        await t.run('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = $1', [photo.id]);
+      }
+
+      // Kartların şehirleri kartın üstünde kalır: profil boşalınca öteki üyelerin rotaları bozulmaz.
+      await t.run('UPDATE cards SET dest_city = $2, dest_country = $3 WHERE recipient_id = $1 AND dest_city IS NULL', [
+        id,
+        me.city,
+        me.country,
+      ]);
+      await t.run(
+        `UPDATE cards
+         SET origin_city = CASE WHEN origin_city = '' THEN $2 ELSE origin_city END,
+             origin_country = CASE WHEN origin_country = '' THEN $3 ELSE origin_country END
+         WHERE sender_id = $1 AND (origin_city = '' OR origin_country = '')`,
+        [id, me.city, me.country],
+      );
+
+      // Ona doğru yolda olan kartlar düşer: gönderenlerin hakkı hemen açılır, ayrılan üyeye kredi yazılmaz.
+      // posted_at doldurulur ki kart gönderenin "postalamadan iptal olan kart" sayımına girmesin.
+      await t.run(
+        `UPDATE cards SET status = 'expired', expired_at = now(), posted_at = COALESCE(posted_at, now())
+         WHERE recipient_id = $1 AND status = 'traveling'`,
+        [id],
+      );
+
+      // Kullanıcı adı başka bir üyede varsa (ör. e-postası "ayrilan-7@…" olan biri) sonuna rastgele ek gelir.
+      let handle = `ayrilan-${id}`;
+      while (await t.get('SELECT 1 AS x FROM users WHERE handle = $1 AND id != $2', [handle, id])) {
+        handle = `ayrilan-${id}-${crypto.randomBytes(3).toString('hex')}`;
+      }
+      await t.run(
+        `UPDATE users
+         SET email = $2, password_hash = '', handle = $3, display_name = '',
+             city = '', country = '', bio = '', tastes = '', languages = '',
+             travel_city = '', travel_country = '',
+             status = 'resting', auto_rested_at = NULL,
+             salon_public = 0, receive_credits = 0,
+             penpal_open = 0, penpal_languages = '[]', penpal_consent_at = NULL,
+             deleted_at = now()
+         WHERE id = $1`,
+        [id, `silindi-${id}${TOMBSTONE_DOMAIN}`, handle],
+      );
+    });
+
+    clearSessionCookie(res);
+    return res.json({ ok: true });
   });
 
   /* -------------------- Profil & Şifreli Adres Kasası -------------------- */
@@ -872,21 +1262,26 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
 
     if (result.error) return stampFailed(result);
 
-    // Gönderene arka planda "Kartın ulaştı" e-postası gönder (RESEND_API_KEY varsa)
+    // Gönderene "Kartın ulaştı" e-postası (RESEND_API_KEY varsa). Yanıttan ÖNCE beklenir: sunucusuz
+    // ortam yanıt gidince işlevi dondurur, yarım kalan gönderim kaybolur. En çok 4 saniye beklenir;
+    // e-posta gönderilemese de damga geçerlidir. Hesabını silmiş gönderene e-posta gitmez.
     const senderRow = await db.get(
-      `SELECT u.email, u.display_name FROM cards c
+      `SELECT u.email, u.display_name, u.deleted_at FROM cards c
        INNER JOIN users u ON u.id = c.sender_id WHERE c.id = $1`,
       [result.stamped.id],
     );
-    if (senderRow && isMailConfigured()) {
-      sendStampedEmail({
-        to: senderRow.email,
-        senderName: senderRow.display_name,
-        recipientName: req.user.display_name || req.user.handle,
-        recipientCity: req.user.city || '',
-        code: result.stamped.code,
-        note: result.stamped.thankYouNote,
-      }).catch(() => {});
+    if (senderRow && !senderRow.deleted_at && isMailConfigured()) {
+      await withTimeout(
+        sendStampedEmail({
+          to: senderRow.email,
+          senderName: senderRow.display_name,
+          recipientName: req.user.display_name || req.user.handle,
+          recipientCity: req.user.city || '',
+          code: result.stamped.code,
+          note: result.stamped.thankYouNote,
+        }),
+        MAIL_WAIT_MS,
+      );
     }
 
     // Paylaşılabilir görsel için yalnızca şehir, ülke, km ve gün; gönderenin duvarı gizliyse şehri boş kalır.
@@ -964,7 +1359,8 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
 
     const sent = (
       await db.all(
-        `SELECT c.*, u.display_name AS peer_name, u.city AS peer_city, u.country AS peer_country
+        `SELECT c.*, u.display_name AS peer_name,
+                COALESCE(c.dest_city, u.city) AS peer_city, COALESCE(c.dest_country, u.country) AS peer_country
          FROM cards c
          INNER JOIN users u ON u.id = c.recipient_id
          WHERE c.sender_id = $1 AND c.status IN ('stamped', 'expired')
@@ -1055,7 +1451,8 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     const rows = await db.all(
       `SELECT c.sender_id, c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
               s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
-              r.city AS recipient_city, r.country AS recipient_country, r.salon_public AS recipient_public
+              COALESCE(c.dest_city, r.city) AS recipient_city, COALESCE(c.dest_country, r.country) AS recipient_country,
+              r.salon_public AS recipient_public
        FROM cards c
        INNER JOIN users s ON s.id = c.sender_id
        INNER JOIN users r ON r.id = c.recipient_id
@@ -1147,7 +1544,8 @@ export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {
     if (!handle || handle.search(CONTROL_RE) !== -1) return res.status(404).json({ error: 'not_found' });
 
     const owner = await db.get('SELECT * FROM users WHERE handle = $1', [handle]);
-    if (!owner) return res.status(404).json({ error: 'not_found' });
+    // Hesabını silmiş ya da askıya alınmış üyenin duvarı yoktur.
+    if (!owner || owner.deleted_at || owner.suspended_at) return res.status(404).json({ error: 'not_found' });
 
     const isSelf = req.user?.id === owner.id;
     if (!owner.salon_public && !isSelf) {

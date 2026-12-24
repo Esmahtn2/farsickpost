@@ -149,7 +149,7 @@ export default function StampPage({ lang, devMode, onNavigate }) {
                 <StampSeal date={today} />
               </div>
               <h2 className="stamp-celebration__title">{t.successTitle}</h2>
-              <p className="stamp-celebration__body">{t.successBody(stamped.senderName, stamped.senderCity)}</p>
+              <p className="stamp-celebration__body">{t.successBody(stamped.senderName || appCopy[lang].leftMember, stamped.senderCity)}</p>
               {stamped.photoUrl && (
                 <div className="stamp-preview">
                   <img src={stamped.photoUrl} alt={stamped.code} />

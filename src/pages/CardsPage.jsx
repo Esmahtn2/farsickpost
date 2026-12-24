@@ -450,7 +450,10 @@ export default function CardsPage({ lang, initialTab = 'sent', onNavigate }) {
 
                         <p className="card-tile__peer">
                           <strong>
-                            {card.direction === 'sent' ? t.toPeer(card.peerName) : t.fromPeer(card.peerName)}
+                            {/* Adı boş gelen karşı taraf hesabını silmiştir. */}
+                            {card.direction === 'sent'
+                              ? t.toPeer(card.peerName || appCopy[lang].leftMember)
+                              : t.fromPeer(card.peerName || appCopy[lang].leftMember)}
                           </strong>
                           , {card.city}, {card.country}
                         </p>

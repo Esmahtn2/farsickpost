@@ -31,7 +31,7 @@ async function start(env = {}) {
   const get = (p, cookie = '') => fetch(`${base}${p}`, { redirect: 'manual', headers: { Cookie: cookie } });
   const cookie = (await post('/giris', { sifre: SIFRE })).headers.get('set-cookie').split(';')[0];
   // Her kayıt denemesi ayrı IP'den: hız sınırı denemeleri birbirine karıştırmasın
-  const register = (body) => fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${++ip}` }, body: JSON.stringify({ password: 'cok-gizli-sifre', ...body }) });
+  const register = (body) => fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${++ip}` }, body: JSON.stringify({ password: 'cok-gizli-sifre', adult: true, ...body }) });
   // Onayla (ya da yenile) ve sayfadaki bağlantıdan anahtarı çıkar
   const invite = async (id, islem = 'approved') => {
     const res = await post(`/kayit/${id}`, { islem }, cookie);

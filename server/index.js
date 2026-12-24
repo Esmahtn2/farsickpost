@@ -70,7 +70,8 @@ if (existsSync(DIST)) {
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) console.error('[server]', err);
+  // Hata nesnesinin tamamı yazılmaz: PostgreSQL'in "detail" alanında e-posta gibi veriler olabilir.
+  if (status === 500) console.error('[server]', err?.code || '', err?.message || '');
   res.status(status).json({ error: status === 404 ? 'not_found' : 'generic' });
 });
 

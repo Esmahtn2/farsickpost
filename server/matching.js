@@ -158,6 +158,9 @@ export async function drawCardFor(db, sender) {
        INNER JOIN addresses a ON a.user_id = u.id
        WHERE u.id != $1
          AND u.status = 'active'
+         -- Askıdaki üye ve hesabını silmiş üye alıcı havuzunda yer almaz.
+         AND u.suspended_at IS NULL
+         AND u.deleted_at IS NULL
          AND u.travel_city = ''
          AND u.display_name != ''
          AND u.city != ''

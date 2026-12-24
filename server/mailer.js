@@ -111,6 +111,32 @@ export async function sendMagicLinkEmail({ to, magicLink, lang = 'tr' }) {
   });
 }
 
+/** Şifre sıfırlama bağlantısı: tek kullanımlık, 60 dakika geçerli. */
+export async function sendPasswordResetEmail({ to, resetLink, lang = 'tr' }) {
+  if (!to || to.endsWith('.local') || to.endsWith('.invalid')) return { sent: false, reason: 'demo_address' };
+
+  const isEn = lang === 'en';
+  const subject = isEn ? 'Reset your Sent by Iris password' : 'Sent by Iris şifreni yenile';
+  const heading = isEn ? 'Choose a new password.' : 'Yeni bir şifre belirle.';
+  const bodyHtml = isEn
+    ? '<p>Use the button below to choose a new password for your Sent by Iris account. The link works once and expires in 60 minutes.</p>'
+    : '<p>Sent by Iris hesabın için yeni bir şifre belirlemek üzere aşağıdaki düğmeyi kullan. Bağlantı bir kez çalışır ve 60 dakika geçerlidir.</p>';
+  const ctaLabel = isEn ? 'Choose a new password' : 'Yeni şifre belirle';
+  const footer = isEn
+    ? 'If you did not ask for this, you can ignore this email. Your password stays the same.'
+    : 'Bu isteği sen yapmadıysan bu e-postayı görmezden gelebilirsin. Şifren değişmez.';
+  const text = isEn
+    ? `Choose a new Sent by Iris password (valid for 60 minutes, works once):\n${resetLink}`
+    : `Sent by Iris şifreni yenilemek için bağlantı (60 dakika geçerli, bir kez çalışır):\n${resetLink}`;
+
+  return sendEmail({
+    to,
+    subject,
+    html: wrapHtml({ heading, bodyHtml, ctaUrl: resetLink, ctaLabel, footer }),
+    text,
+  });
+}
+
 export async function sendStampedEmail({ to, senderName, recipientName, recipientCity, code, note, lang = 'tr' }) {
   // Demo hesaplara gerçek e-posta atma
   if (!to || to.endsWith('.local')) return { sent: false, reason: 'demo_address' };
