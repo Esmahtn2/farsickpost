@@ -188,3 +188,13 @@ node araclar/betikler/12-24-2026-yedek-yukle.mjs C:\yedekler\12-24-2026-iris-yed
 - Yedekler: data/ klasöründe sütun öncesi ve sonrası iki dosya daha; bekleme listesi satırları birebir aynı.
 - `www.sentbyiris.com` siteyi doğrudan açıyor, ana adrese yönlenmiyor. Vercel > Domains'ten "Redirect to sentbyiris.com" seçilebilir (isteğe bağlı).
 - Hâlâ bekleyenler: gerçek telefonda hikâye sayfası denemesi, kullanılmayan `world9m` klasörünün silinmesi (onay bekliyor), `deneme@example.com` ön kaydı, hukukçu kontrolü, tanıtım videosu planı, Reddit hesabı.
+
+## 24 Aralık ek 3: sağlamlık düzeltmeleri ve ölçümler
+
+- Giriş ve hesap silme sınırı artık aynı anda gelen isteklerde aşılmıyor (hak önce ayrılır, şifre doğruysa geri verilir). Damga ve şifre sıfırlama sınırları eski yöntemle çalışıyor; orada tahmin edilecek gizli bir şey olmadığı için bırakıldı.
+- Kart çekiminde veritabanı kilitlenme bildirirse işlem baştan denenir.
+- Sergide "bugünün kartı" için bütün fotoğraflı kartlar yüklenmiyor.
+- Kullanılmayan `world9m` klasörü ve canlıdaki `deneme@example.com` ön kaydı silindi (onaylı).
+- Ölçüm: hikâye sayfası telefonda 9 MB (`world11m`), bilgisayarda 22 MB (`world8`) kare indiriyor; bellekte yalnızca konumun çevresindeki kareler çözülü tutuluyor. Eski son sahnelerin 4K kareleri (`eller-4k`, `davet-4k`) yüklenmiyor. Kod tarafında kolay bir takılma nedeni bulunmadı; gerçek cihazda ölçüm gerekiyor.
+- Site betiği tek parça 703 KB. Uygulama sayfaları ayrı parçalara bölünürse ilk açılış hızlanır (yapılmadı).
+- Kodda hiç geçmeyen kare klasörleri (yaklaşık 230 MB, silinmedi, karar bekliyor): cloak, cloak-s, davet, eller, muhur, muhur-s, rider, rider-s, world, world-s, world2, world2-s, world3, world3-s, world4, world4-s, world6, world6-s, world7m. Videolar sitede oynatılmıyor, yalnızca karelerin kaynağı.
