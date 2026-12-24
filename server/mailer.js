@@ -111,6 +111,32 @@ export async function sendMagicLinkEmail({ to, magicLink, lang = 'tr' }) {
   });
 }
 
+/** Davet: bekleme listesinde onaylanan kişiye tek kullanımlık kayıt bağlantısı. */
+export async function sendInviteEmail({ to, inviteLink, lang = 'tr' }) {
+  if (!to || to.endsWith('.local') || to.endsWith('.invalid')) return { sent: false, reason: 'demo_address' };
+
+  const isEn = lang === 'en';
+  const subject = isEn ? 'Your invitation to Sent by Iris' : 'Sent by Iris davetin';
+  const heading = isEn ? 'Your place is ready.' : 'Yerin hazır.';
+  const bodyHtml = isEn
+    ? '<p>You joined the waitlist, and it is your turn. Use the button below to create your account. The link works once, and only with this email address.</p><p>After that: add your address, open your first envelope, and write a card by hand to the member Iris picks for you.</p>'
+    : '<p>Bekleme listesine yazılmıştın, sıra sana geldi. Hesabını açmak için aşağıdaki düğmeyi kullan. Bağlantı bir kez çalışır ve yalnızca bu e-posta adresiyle kayıt olunabilir.</p><p>Sonrası: adresini ekle, ilk zarfını aç ve Iris’in senin için seçtiği üyeye elle bir kart yaz.</p>';
+  const ctaLabel = isEn ? 'Create my account' : 'Hesabımı aç';
+  const footer = isEn
+    ? 'If you did not join the Sent by Iris waitlist, you can ignore this email.'
+    : 'Sent by Iris bekleme listesine sen yazılmadıysan bu e-postayı görmezden gelebilirsin.';
+  const text = isEn
+    ? `Your Sent by Iris invitation. Create your account here (works once, only with this email address):\n${inviteLink}`
+    : `Sent by Iris davetin. Hesabını buradan aç (bir kez çalışır, yalnızca bu e-posta adresiyle):\n${inviteLink}`;
+
+  return sendEmail({
+    to,
+    subject,
+    html: wrapHtml({ heading, bodyHtml, ctaUrl: inviteLink, ctaLabel, footer }),
+    text,
+  });
+}
+
 /** Şifre sıfırlama bağlantısı: tek kullanımlık, 60 dakika geçerli. */
 export async function sendPasswordResetEmail({ to, resetLink, lang = 'tr' }) {
   if (!to || to.endsWith('.local') || to.endsWith('.invalid')) return { sent: false, reason: 'demo_address' };

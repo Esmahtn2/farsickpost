@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { invitePage, loginPage, listPage } from './waitlistPages.js';
 import { mountModeration } from './moderation.js';
+import { sendInviteEmail } from './mailer.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
@@ -99,7 +100,7 @@ export async function consumeInviteIn(d, token) {
 }
 
 /** getDb: { query(sql, params) } döndüren (gerekirse async) işlev; veritabanı yoksa null. */
-export function createWaitlistRouter({ getDb, env = process.env }) {
+export function createWaitlistRouter({ getDb, env = process.env, sendInvite = sendInviteEmail }) {
   const router = express.Router();
   const adminPath = () => (env.ADMIN_PATH || '').trim();
   const adminPassword = () => env.ADMIN_PASSWORD || '';
@@ -274,7 +275,15 @@ export function createWaitlistRouter({ getDb, env = process.env }) {
     }
     if (!invited) return res.redirect(303, backUrl);
     // Bağlantı yalnızca bu sayfada, bir kez görünür; sayfa saklanmaz (no-store) ve bağlantı veritabanında durmaz.
-    return res.send(invitePage({ back: backUrl, email: invited.email, lang: invited.lang, link: `${inviteOrigin(req)}/login?davet=${invite.token}` }));
+    const link = `${inviteOrigin(req)}/login?davet=${invite.token}`;
+    // E-posta servisi bağlıysa davet kendiliğinden gider; gitmezse bağlantı elle gönderilmek üzere yine gösterilir.
+    let sent = false;
+    try {
+      sent = Boolean((await sendInvite({ to: invited.email, inviteLink: link, lang: invited.lang === 'tr' ? 'tr' : 'en' }))?.sent);
+    } catch {
+      sent = false;
+    }
+    return res.send(invitePage({ back: backUrl, email: invited.email, lang: invited.lang, link, sent }));
   }));
 
   panel.get('/liste.csv', guard(async (req, res, d) => {

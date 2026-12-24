@@ -67,11 +67,11 @@ const MAIL = {
 };
 
 /** Davet bağlantısı yalnızca bu sayfada, bir kez gösterilir. */
-export function invitePage({ back, email, lang, link }) {
+export function invitePage({ back, email, lang, link, sent = false }) {
   const mail = MAIL[lang === 'tr' ? 'tr' : 'en'];
   const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body(link))}`;
   return page('Davet bağlantısı', `<section class="davet"><h1>Davet bağlantısı</h1>
-    <p><b>${esc(email)}</b> onaylı. Bu bağlantıyı kopyalayıp ona e-postayla gönder; yalnızca bu adresle ve bir kez kayıt olunabilir.</p>
+    ${sent ? `<p><b>${esc(email)}</b> onaylı ve davet e-postası gönderildi. Bir şey yapmana gerek yok; bağlantı yalnızca bu adresle ve bir kez kayıt için çalışır. Posta ulaşmazsa aşağıdaki bağlantıyı elle gönderebilirsin.</p>` : `<p><b>${esc(email)}</b> onaylı. Davet e-postası gönderilemedi (e-posta servisi bağlı değil ya da hata verdi). Bu bağlantıyı kopyalayıp ona e-postayla gönder; yalnızca bu adresle ve bir kez kayıt olunabilir.</p>`}
     <label>Bağlantı<textarea rows="3" readonly autofocus>${esc(link)}</textarea></label>
     <p class="hata" role="alert">Bağlantı yalnızca şimdi görünür, bu sayfadan çıkınca bir daha gösterilemez. Kaybedersen listeden “Yeni davet bağlantısı” ile yenisini üretirsin; eskisi o an geçersiz olur.</p>
     <div class="islem"><a class="dugme ana" href="${esc(mailto)}">E-posta taslağı aç</a><a class="dugme" href="${esc(back)}">Listeye dön</a></div></section>`);
