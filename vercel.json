@@ -3,18 +3,6 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "redirects": [
-    {
-      "source": "/:page(login|desk|stamp|cards|atlas|album|gallery|penpals|profile|settings|ledger|summary|print)",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/@:handle",
-      "destination": "/",
-      "permanent": false
-    }
-  ],
   "headers": [
     {
       "source": "/assets/v2/(.*)",
@@ -26,11 +14,6 @@
       ]
     }
   ],
-  "build": {
-    "env": {
-      "VITE_STATIC_SITE": "1"
-    }
-  },
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -39,6 +22,14 @@
     {
       "source": "/k/(.*)",
       "destination": "/api"
+    },
+    {
+      "source": "/uploads/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
