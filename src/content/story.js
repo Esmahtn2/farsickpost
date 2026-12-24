@@ -7,7 +7,12 @@
  * Story.jsx yalnızca bunları okur.
  * ==================================================================== */
 
-export const L = 29.95; // toplam kaydırma uzunluğu (ekran)
+// Pelerin perdesi: Iris'e kesmede film HOLD ekran boyunca bekler, perde bu sürede açılır (curtain.js).
+// Kesmeden sonraki bütün zamanlar HOLD kadar ileridedir; aşağıdaki sayılar beklemesiz yazılır, T ve duraklar kendiliğinden kayar.
+export const HOLD = 1.6;
+// TAIL: form açıldıktan sonra sahnenin yerinde kaldığı ek kaydırma (ekran). Kısa olunca telefonda tek parmak hareketi formu geçip alt bilgiye iniyordu.
+export const TAIL = 1.2;
+export const L = 29.95 + HOLD + TAIL; // toplam kaydırma uzunluğu (ekran)
 
 const A = '/assets/v2';
 
@@ -60,8 +65,8 @@ export const VIDEOS = {
     { src: `${A}/video/acilis-pelerin-zarf.mp4`, dur: 2.55 },
     // Mermer klipler arasında çapraz geçiş yok (fade 0,02 sn): iki kare neredeyse aynı olduğu için uzun geçiş kenarlarda çift görüntü (hale) yapıyordu.
     // Buradan sonrası mermer film (1080p). Klipler zincirleme üretildi: her klibin ilk karesi bir öncekinin kullanılan son karesi.
-    // Iris kaidede, kamera ip boyunca dalar. Yalnızca ilk 5 sn kullanılır. Açılışla birleşim: pelerin ortadan yırtılıp açılır (TEAR).
-    // Açılışla birleşim sert kesmedir (fade 0,02, soft): kesme TEAR tuvalinin altında olur, Iris baştan sona net kalır.
+    // Iris kaidede, kamera ip boyunca dalar. Yalnızca ilk 5 sn kullanılır. Açılışla birleşim: pelerin perde gibi iki yana açılır (curtain.js).
+    // Açılışla birleşim sert kesmedir (fade 0,02, soft): kesme perdenin altında olur, Iris baştan sona net kalır.
     { src: `${A}/video/mermer-1-iris.mp4`, dur: 5.0, fade: 0.02, soft: true },
     // Kamera yolcuya varır (Iris klibinin 5. saniyesindeki kareden başlar).
     { src: `${A}/video/mermer-2-yolcu.mp4`, dur: 4.03, fade: 0.02, soft: true },
@@ -75,10 +80,8 @@ export const VIDEOS = {
 
 // Telefon için dikey (9:16, 1080x1920) klipler: public/assets/v2/video/m/ altına konunca buraya
 // VIDEOS ile aynı biçimde ({ src, dur, from? }) eklenir. Boşken telefon kare dizisini kullanır.
-// Pelerin -> Iris geçişi (yalnızca masaüstü video): açılış klibinin kesildiği andaki (2,55 sn) karesi bir tuvale alınır,
-// kumaş ortadan yırtılıp iki yana açılır, yırtığın kenarı piksel tozuna dağılır. span: yırtığın yayıldığı kaydırma (ekran).
-// Açılış klibinin dur değeri değişirse bu kare de aynı saniyeden yeniden alınmalı.
-export const TEAR = { src: `${A}/acilis-pelerin-yirtik.jpg`, span: 0.8 };
+// Pelerin -> Iris geçişi: kare dizisinin birleşimden önceki son karesi (kumaş ekranı kaplamış) perde olur. rest: açılmadan önceki kısa duruş (ekran).
+export const CURTAIN = { rest: 0.12 };
 
 export const VIDEOS_MOBILE ={ world: [], perde: [] };
 export const VIDEO_MOBILE_SIZE = { w: 1080, h: 1920 };
@@ -99,7 +102,7 @@ export const WORLD_TIME = [
 ];
 
 // Zamanlama (ekran). [başlangıç, bitiş]
-export const T = {
+const TIMES = {
   title: [0.35, 1.0], // başlık söner
   world: [0.2, 17.1], // dünya filmi: kare 0 -> son kare
   // Klip başlangıçları (ekran): Iris 1,88 · yolcu 5,17 · yazıcı 7,83 · at 11,80 · son 17,1
@@ -121,6 +124,11 @@ export const T = {
   ready: 29.5, // form kullanılabilir (#join burada)
   // hands, handsFilm, today, perde, davetFilm: eski yağlıboya son. Bu anahtarlar yokken Story.jsx o sahneleri kurmaz ve yüklemez.
 };
+/** Dünya filminin beklemesiz aralığı; kaydırmadan film konumuna geçiş Story.jsx içinde HOLD hesaba katılarak yapılır. */
+export const WORLD_SPAN = TIMES.world;
+const AFTER_CUT = 2; // kesme 1,9 civarında: bundan büyük zamanlar perdeden sonradır
+const later = (v) => (v > AFTER_CUT ? v + HOLD : v);
+export const T = Object.fromEntries(Object.entries(TIMES).map(([key, v]) => [key, Array.isArray(v) ? v.map(later) : later(v)]));
 
 // Sahnenin üstünde beliren dev bölüm yazısı (Haberci, Yolcu…). false yapılırsa bölüm adı yalnızca üstteki akış çubuğunda görünür.
 export const CHAPTER_WORDS = false;
@@ -130,12 +138,12 @@ export const CHAPTER_WORDS = false;
 // Akış çubuğunun durakları: L'ye bölünerek bölümün yüzdesine çevrilir.
 export const STORY_STOPS = [
   { id: 'sky', numeral: 'I', selector: '.story', startAt: 0, targetAt: 0 },
-  { id: 'iris', numeral: 'II', selector: '.story', startAt: 2.3 / L, targetAt: 3.3 / L, wordLen: 0.45 },
-  { id: 'traveller', numeral: 'III', selector: '.story', startAt: 6.0 / L, targetAt: 6.8 / L },
-  { id: 'seal', numeral: 'IV', selector: '.story', startAt: 8.5 / L, targetAt: 9.4 / L },
-  { id: 'courier', numeral: 'V', selector: '.story', startAt: 13.3 / L, targetAt: 14.2 / L },
-  { id: 'invitation', numeral: 'VI', selector: '.story', startAt: 17.5 / L, targetAt: 24.9 / L },
-  { id: 'postcard', numeral: '✦', selector: '.story', startAt: 29.3 / L, targetAt: 29.55 / L, anchor: '#join' },
+  { id: 'iris', numeral: 'II', selector: '.story', startAt: (2.3 + HOLD) / L, targetAt: (3.3 + HOLD) / L, wordLen: 0.45 },
+  { id: 'traveller', numeral: 'III', selector: '.story', startAt: (6.0 + HOLD) / L, targetAt: (6.8 + HOLD) / L },
+  { id: 'seal', numeral: 'IV', selector: '.story', startAt: (8.5 + HOLD) / L, targetAt: (9.4 + HOLD) / L },
+  { id: 'courier', numeral: 'V', selector: '.story', startAt: (13.3 + HOLD) / L, targetAt: (14.2 + HOLD) / L },
+  { id: 'invitation', numeral: 'VI', selector: '.story', startAt: (17.5 + HOLD) / L, targetAt: (24.9 + HOLD) / L },
+  { id: 'postcard', numeral: '✦', selector: '.story', startAt: (29.3 + HOLD) / L, targetAt: (29.55 + HOLD) / L, anchor: '#join' },
 ];
 
 /**

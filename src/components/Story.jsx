@@ -6,11 +6,13 @@ import GrainOverlay from './GrainOverlay.jsx';
 import PostcardForm from './PostcardForm.jsx';
 import { createFrameSequence, createWorldFilm } from './frameSequence.js';
 import { createFilmPlayer } from './filmPlayer.js';
+import { createCurtain } from './curtain.js';
+import Logo from './Logo.jsx';
 import StoryOrnaments, { routeSlope, routeY } from './StoryOrnaments.jsx';
 import { createScrollVideo } from './scrollVideo.js';
-import { createDust, createEmbers, createPixelate, createTear } from './storyFx.js';
+import { createDust, createEmbers, createPixelate } from './storyFx.js';
 import { MOBILE_QUERY, REDUCED_MOTION_QUERY } from '../content/paintings.js';
-import { ASSETS, CHAPTER_WORDS, DESCENT, FILMS, L, MOBILE_FOCUS, OPENING_STILL, OPENING_STILL_M, STORY_STOPS, T, TEAR, VIDEOS, VIDEOS_MOBILE, VIDEO_MOBILE_SIZE, WORLD_TIME } from '../content/story.js';
+import { ASSETS, CHAPTER_WORDS, DESCENT, FILMS, L, MOBILE_FOCUS, OPENING_STILL, OPENING_STILL_M, STORY_STOPS, T, CURTAIN, HOLD, WORLD_SPAN, VIDEOS, VIDEOS_MOBILE, VIDEO_MOBILE_SIZE, WORLD_TIME } from '../content/story.js';
 import '../styles/story.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -250,13 +252,6 @@ function StoryPinned({ verses, ui, lang }) {
     const dust = createDust(el.dust);
     const embers = el.embers ? createEmbers(el.embers) : null;
     const ember = { amt: 0, focus: 0, fx: 0.5, fy: 0.5 }; // render hesaplar, tick çizer (kaydırma dursa da süzülür)
-    // Telefon: yırtılan kumaş, dikey kare dizisinin birleşimden önceki son karesidir (pelerin ekranı kaplamış); tuval de o ölçüde.
-    const tearPhone = mobileQuery.matches && FILMS.world.phone && FILMS.world.joins?.length ? FILMS.world.phone : null;
-    const tear = !(el.tear && TEAR)
-      ? null
-      : tearPhone
-        ? createTear(el.tear, `${tearPhone.base}/${String(FILMS.world.joins[0] - 1).padStart(3, '0')}.webp`, { w: tearPhone.w, h: tearPhone.h, cell: 6 })
-        : createTear(el.tear, TEAR.src);
     const pixelate = createPixelate(el.pixel);
 
     /* ----- film kareleri ----- */
@@ -283,8 +278,7 @@ function StoryPinned({ verses, ui, lang }) {
         // Telefon: yalnızca konumun çevresindeki kareler bellekte tutulur (ileri 36, geri 20; 44'ten uzaktakiler bırakılır).
         ...(mobileQuery.matches ? { lookahead: 36, lookback: 20, keep: 44 } : {}),
         count: spec.count,
-        // Telefonda birleşim sert kesmedir: kesme yırtık tuvalinin (TEAR) altında kalır, çapraz geçiş ve ışık sızıntısı yok.
-        joins: phone && tearPhone ? [] : spec.joins,
+        joins: spec.joins,
         canvas,
         onFirst: () => {
           canvas.classList.add('is-ready');
@@ -310,6 +304,11 @@ function StoryPinned({ verses, ui, lang }) {
     });
     films.world = world;
     world.load();
+    // Perde: birleşimden önceki son kare (pelerin ekranı kaplamış). Kesmenin kaydırma konumu, birleşim karesinin yarım kare öncesidir.
+    const curtain = el.tear
+      ? createCurtain(el.tear, `${worldSpec.base}/${String(worldSpec.join - 1).padStart(3, '0')}.webp`, { w: worldSpec.w, h: worldSpec.h, folds: mobileQuery.matches ? 4 : 7 })
+      : null;
+    const cutAt = WORLD_SPAN[0] + ((worldSpec.join - 0.5) / (worldSpec.count - 1)) * (WORLD_SPAN[1] - WORLD_SPAN[0]);
     const perde = OLD ? bootLongFilm('perde', el.perdeCanvas, null) : null;
     const eller = OLD ? bootFilm('eller', el.ellerCanvas, el.ellerStill) : null;
     const davet = OLD ? bootFilm('davet', el.davetCanvas, el.davetStill) : null;
@@ -559,30 +558,21 @@ function StoryPinned({ verses, ui, lang }) {
 
       // Dünya: zarf, mühür, Iris, yolcu, vadi, atlı, yazan kadın. Tek, kesintisiz film.
       // Zaman eğrisi (WORLD_TIME): yazıcı klibinin karanlık girişi hızlı geçer. Video ve kare dizisinde aynı eğri.
-      const wt = warpWorld(seg(p, ...T.world));
+      const wt = warpWorld(seg(p < cutAt ? p : Math.max(cutAt + 0.001, p - HOLD), ...WORLD_SPAN));
       lastT.world = wt;
       world.draw(wt);
       focusFilm('world', wt);
 
-      // Pelerin -> Iris (masaüstü video): kesmeden hemen önce açılış klibinin son karesi tuvale biner (video ile aynı kare),
-      // kesme tuvalin altında olur, sonra kumaş ortadan yırtılıp iki yana açılır ve Iris aralıktan net görünür.
-      if (tear) {
-        let ta = 0;
-        let tt = 1;
-        let pc = null; // kesmenin kaydırma konumu
-        if (tear.ready()) {
-          // En yakın kare çizildiği için kesme, birleşim karesinin yarım kare öncesindedir.
-          pc = T.world[0] + ((worldSpec.join - 0.5) / (worldSpec.count - 1)) * (T.world[1] - T.world[0]);
-        }
-        if (pc !== null) {
-          ta = seg(p, pc - 0.05, pc - 0.005);
-          tt = seg(p, pc + 0.04, pc + 0.04 + TEAR.span);
-        }
-        const on = ta > 0 && tt < 1;
+      // Pelerin -> Iris: kesmeden hemen önce aynı kare tuvale biner, kesme onun altında olur, Iris ilk karesinde bekler;
+      // perde HOLD boyunca iki yana açılır, tamamen açılınca film kaldığı yerden yürür.
+      if (curtain) {
+        const shown = curtain.ready() ? seg(p, cutAt - 0.05, cutAt - 0.005) : 0;
+        const open = seg(p, cutAt + CURTAIN.rest, cutAt + HOLD);
+        const on = shown > 0 && open < 1;
         setVis(el.tear, on);
         if (on) {
-          el.tear.style.opacity = ta.toFixed(3);
-          tear.draw(tt);
+          el.tear.style.opacity = shown.toFixed(3);
+          curtain.draw(open);
         }
       }
       setVis(el.worldWrap, p < (OLD ? T.hands[1] + 0.1 : T.inis[0] + 0.7));
@@ -800,7 +790,8 @@ function StoryPinned({ verses, ui, lang }) {
       const w = window.innerWidth;
       const h = window.innerHeight;
       // Mobilde adres çubuğu yüzünden oluşan küçük yükseklik değişimleri yok sayılır.
-      if (w === lastW && Math.abs(h - lastH) < 120) return;
+      // Telefonda genişlik aynıyken yükseklik değişimi klavye ya da adres çubuğudur: sahne yeniden kurulursa sayfa boyu değişir ve form ekrandan kaçar.
+      if (w === lastW && (mobileQuery.matches || Math.abs(h - lastH) < 120)) return;
       lastW = w;
       lastH = h;
       layout();
@@ -989,7 +980,7 @@ function StoryPinned({ verses, ui, lang }) {
             </a>
           </div>
         </div>
-        <p className="story__brand" aria-hidden="true">Sent by Iris</p>
+        <p className="story__brand" aria-hidden="true"><Logo /></p>
 
         <p className="story__chapter" aria-hidden="true">
           <span className="story__chapter-n" />

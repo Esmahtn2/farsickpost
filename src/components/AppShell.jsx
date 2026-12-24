@@ -1,3 +1,4 @@
+import Logo from './Logo.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import AmbientSky from './AmbientSky.jsx';
@@ -105,7 +106,7 @@ export default function AppShell({ lang, onLang, path, onNavigate, user, onLogou
               go('/');
             }}
           >
-            {t.brand}
+            <Logo />
           </a>
 
           <button

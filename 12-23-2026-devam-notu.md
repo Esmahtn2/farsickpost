@@ -55,7 +55,9 @@ Claude Code'a ilk mesaj olarak şunu yaz: "12-23-2026-devam-notu.md dosyasını 
 
 ### Önce: bekleme listesini gerçekten açmak
 
-- [ ] **Form ve gizli panel kodu hazır, veritabanı bağlanmadı.** Bağlanana kadar form hata gösterir, linki yayma. Vercel'de: (1) Storage > Neon ekle, projeye bağla (`DATABASE_URL` gelir); (2) Settings > Environment Variables: `ADMIN_PATH` ve `ADMIN_PASSWORD` (ikisi de en az 12 karakter); (3) yeniden yayınla; (4) deneme kaydı gönder. Panel: `/k/<ADMIN_PATH>`. Kod `server/waitlist.js`, herhangi bir PostgreSQL ve sunucuyla çalışır. Test: `npm test`.
+- [x] Form canlıda Neon veritabanına (Vercel üzerinden kuruldu, `sentbyiris-db`, ücretsiz plan) kayıt alıyor; gizli panel `/k/<ADMIN_PATH>` adresinde. Adres ve şifre Vercel ortam değişkenlerinde ve yalnızca ana bilgisayardaki `data/12-24-2026-panel-girisi.txt` dosyasında (depoda yok). Kod `server/waitlist.js`, test `npm test`. Panelde `deneme@example.com` deneme kaydı var, silinebilir.
+- Pelerin -> Iris geçişi `src/components/curtain.js` (WebGL perde, 2B yedeği var). Süresi `story.js` içindeki `HOLD`; formun ekranda kalma payı `TAIL`. Logo bileşeni `src/components/Logo.jsx`.
+- [ ] Telefonda film yatay klipten kırpılıyor, konular tam oturmuyor. Kalıcı çözüm dikey (9:16) klip üretmek (ücretli).
 - [ ] Vercel'de Settings > Git ile `Esmahtn2/farsickpost` bağlanırsa her push kendiliğinden canlıya çıkar.
 - [x] Gizlilik metinleri tamamlandı (23.12.2026), taslak uyarısı kalktı
 - [x] Gizlilik metinlerine veri sorumlusunun adı eklendi

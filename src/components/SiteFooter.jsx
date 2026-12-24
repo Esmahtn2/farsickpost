@@ -1,3 +1,4 @@
+import Logo from './Logo.jsx';
 import { CONTACT_EMAIL, SOCIAL_LINKS, footerCopy } from '../content/footer.js';
 import '../styles/site-footer.css';
 
@@ -29,8 +30,8 @@ export default function SiteFooter({ lang, onLang, onNavigate, user }) {
     <footer className="site-footer">
       <div className="site-footer__inner">
         <div className="site-footer__col site-footer__col--brand">
-          <p className="site-footer__brand" lang="en">
-            Sent by Iris
+          <p className="site-footer__brand">
+            <Logo />
           </p>
           <p className="site-footer__about">{t.about}</p>
           {onLang && (
