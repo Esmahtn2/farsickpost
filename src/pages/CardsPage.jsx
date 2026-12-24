@@ -43,10 +43,12 @@ function readHideAvailable() {
   }
 }
 
-// SQLite 'YYYY-MM-DD HH:MM:SS' (UTC) değerini tarihe çevirir.
+// Sunucudan gelen zamanı tarihe çevirir: ISO-8601 (2026-12-24T10:00:00.000Z);
+// eski 'YYYY-MM-DD HH:MM:SS' (UTC) biçimi de okunur.
 function parseDate(value) {
   if (!value) return null;
-  const date = new Date(`${String(value).replace(' ', 'T')}Z`);
+  const text = String(value);
+  const date = new Date(text.includes('T') ? text : `${text.replace(' ', 'T')}Z`);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

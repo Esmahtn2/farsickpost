@@ -135,3 +135,34 @@ Chrome yolu Windows'a göre yazılı. `.cjs` betikleri için `npm install --no-s
 - Formdan önce iki ekran var: kartın üç adımı ve mektup arkadaşlığı. Metinler src/content/verses.js içinde (how, letters), süre src/content/story.js içindeki HOW.len.
 - Telefon kareleri artık seq/world9m: Iris ve yazıcı geniş planlarında kamera geri çekildi (araclar/betikler/12-24-2026-world9m-kirp.cjs).
 - Bekleyen: at sahnesi için dikey klip. Gemini'de üretilecek, kareler telefon dizisinin 212–260 arasına yerleşecek.
+
+## 24 Aralık ek: veri katmanı PostgreSQL'e taşındı
+
+- **Tek veritabanı.** Bekleme listesi, panel ve uygulamanın tamamı (üyeler, şifreli adresler, kartlar, kart fotoğrafları, hız sınırı sayaçları) `DATABASE_URL` ile verilen aynı PostgreSQL'de durur. Kod: `server/db.js` (asenkron `get/all/run/tx`, SQL'de `$1` yer tutucuları). Havuz `server/waitlistDb.js` içindeki tek havuzdur.
+- **Yerel geliştirme.** `DATABASE_URL` boşsa ve üretim değilse veri, `data/pglite/` altındaki yerel PGlite veritabanına yazılır (Postgres kurmak gerekmez, 4 örnek haberci eklenir). `data/` git'e girmez. Yerelde `.env` içinde canlı veritabanının adresi varsa sunucu ona bağlanır ve denemeler gerçek veriye yazılır; sunucu açılışta bunu uyarır. Üretimde `DATABASE_URL` yoksa sunucu açılmaz.
+- **Eski dosyalar okunmuyor.** `data/iris.sqlite` ve `data/uploads/` artık okunmaz ve yazılmaz; yerinde duruyor, silinmedi. `DB_PATH` ve `UPLOADS_DIR` değişkenleri kalktı.
+- **Fotoğraflar veritabanında.** `card_photos` tablosu; adresleri yine `/uploads/<ad>`. Sunan uç `server/api.js` içindeki `createUploadsRouter`.
+- **Vercel.** `api/index.js` yalnızca `APP_ENABLED=1` iken uygulamayı açar; değilse bugünkü gibi yalnızca bekleme listesi ve panel çalışır. Açmadan önce `vercel.json` içine `/uploads/(.*)` → `/api` yönlendirmesi eklenmeli (şu an yalnızca `/api/*` ve `/k/*` işleve gidiyor; fotoğraflar o zamana kadar `/api/uploads/<ad>` adresinden de açılır). `ADDRESS_KEY` üretimde zorunlu.
+- **Şema kuralı.** Tablolar yalnızca eklenerek büyür: `CREATE TABLE IF NOT EXISTS` ve `ALTER TABLE … ADD COLUMN IF NOT EXISTS`. Hiçbir tablo ya da sütun silinmez, boşaltılmaz, yeniden adlandırılmaz.
+- **Zamanlar.** API'deki bütün zamanlar ISO-8601'dir (`2026-12-24T10:00:00.000Z`).
+
+### Yedek alma ve yükleme (sunucu değişiminde veri kaybetmemek için)
+
+PowerShell'de, proje klasöründe. Bağlantı adresi ekrana yazdırılmaz.
+
+```powershell
+# 1) Yedek al (veritabanında hiçbir şeyi değiştirmez; var olan dosyanın üzerine yazmaz)
+$env:DATABASE_URL = '<şimdiki veritabanının adresi>'
+node araclar/betikler/12-24-2026-yedek-al.mjs C:\yedekler\12-24-2026-iris-yedek.json
+
+# 2) Yeni, BOŞ veritabanına yükle
+$env:DATABASE_URL = '<yeni veritabanının adresi>'
+node araclar/betikler/12-24-2026-yedek-yukle.mjs C:\yedekler\12-24-2026-iris-yedek.json
+```
+
+- Yedek tek bir JSON dosyasıdır: bütün tablolar, bütün satırlar, fotoğraflar base64. İki betik de tablo başına satır sayısını yazar.
+- Yükleme, hedefte tek satır bile varsa hiçbir şey yapmadan durur. Tamamı tek işlemdir: bir sayı tutmazsa hepsi geri alınır ve betik hata koduyla çıkar. Kimlik sayaçları ileri alınır, yeni kayıtların numarası eskilerle çakışmaz.
+- Adresler yedekte de şifrelidir. Yeni sunucuya **aynı `ADDRESS_KEY`** yazılmazsa adresler okunamaz; anahtarı yedekten ayrı bir yerde sakla.
+- Yedek dosyası üyelerin e-postalarını ve şifre özetlerini içerir: depoya koyma, paylaşma.
+- Taşıma sırası: siteyi kısa süre kapat (yeni kayıt gelmesin) → yedek al → yeni veritabanına yükle → sayıları karşılaştır → `DATABASE_URL` ve `ADDRESS_KEY` değerlerini yeni sunucuya yaz → aç. Eski veritabanını, yenisi bir süre sorunsuz çalışana kadar silme.
+- Denemeler: `npm test` (hepsi bellekteki PGlite üzerinde çalışır, gerçek veritabanına bağlanmaz).

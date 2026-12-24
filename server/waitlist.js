@@ -49,7 +49,7 @@ const same = (a, b) => {
 
 // Tablolar bağlantı başına bir kez kurulur; panel de davet yardımcıları da aynı kurulumu paylaşır.
 const schemas = new WeakMap();
-async function ensureSchema(d) {
+export async function ensureSchema(d) {
   if (!schemas.has(d)) {
     const setup = (async () => {
       for (const part of SCHEMA.split(';')) if (part.trim()) await d.query(part);

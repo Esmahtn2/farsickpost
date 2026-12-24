@@ -106,12 +106,18 @@ export function buildStampBook(metrics, { showOptional = false } = {}) {
 }
 
 /** Yeni açılan pulları kaydeder ve üyenin henüz görmediklerini döndürür. */
-export function syncEarnedStamps(db, userId, stamps) {
-  const insert = db.prepare('INSERT OR IGNORE INTO user_stamps (user_id, stamp_id) VALUES (?, ?)');
-  for (const stamp of stamps) {
-    if (stamp.unlocked) insert.run(userId, stamp.id);
+export async function syncEarnedStamps(db, userId, stamps) {
+  const unlocked = stamps.filter((stamp) => stamp.unlocked).map((stamp) => stamp.id);
+  if (unlocked.length > 0) {
+    // Tek komut: daha önce kazanılmış pullar olduğu gibi kalır (kazanma zamanı değişmez).
+    await db.run(
+      `INSERT INTO user_stamps (user_id, stamp_id)
+       SELECT $1, unnest($2::text[])
+       ON CONFLICT DO NOTHING`,
+      [userId, unlocked],
+    );
   }
-  const rows = db.prepare('SELECT stamp_id, earned_at, seen_at FROM user_stamps WHERE user_id = ?').all(userId);
+  const rows = await db.all('SELECT stamp_id, earned_at, seen_at FROM user_stamps WHERE user_id = $1', [userId]);
   const byId = new Map(rows.map((row) => [row.stamp_id, row]));
   for (const stamp of stamps) {
     const row = byId.get(stamp.id);
@@ -120,6 +126,6 @@ export function syncEarnedStamps(db, userId, stamps) {
   return stamps.filter((stamp) => stamp.unlocked && byId.get(stamp.id) && !byId.get(stamp.id).seen_at);
 }
 
-export function markStampsSeen(db, userId) {
-  db.prepare("UPDATE user_stamps SET seen_at = datetime('now') WHERE user_id = ? AND seen_at IS NULL").run(userId);
+export async function markStampsSeen(db, userId) {
+  await db.run('UPDATE user_stamps SET seen_at = now() WHERE user_id = $1 AND seen_at IS NULL', [userId]);
 }

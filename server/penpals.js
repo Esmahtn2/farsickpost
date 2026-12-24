@@ -69,8 +69,11 @@ export function cleanLanguages(input) {
   return out;
 }
 
-function hasAddress(db, userId) {
-  return Boolean(db.prepare('SELECT 1 FROM addresses WHERE user_id = ?').get(userId));
+/** Kullanıcıdan gelen kimlik INTEGER sütununa sığan pozitif bir tam sayı mı? */
+const isId = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
+
+async function hasAddress(db, userId) {
+  return Boolean(await db.get('SELECT 1 AS x FROM addresses WHERE user_id = $1', [userId]));
 }
 
 function settingsOf(user) {
@@ -98,33 +101,32 @@ function profileOf(row) {
   };
 }
 
-function reconcile(db) {
-  db.prepare(
+async function reconcile(db) {
+  await db.run(
     `UPDATE penpal_requests
-     SET status = 'expired', resolved_at = datetime('now')
-     WHERE status IN ('pending', 'passed') AND created_at <= datetime('now', '-' || ? || ' days')`,
-  ).run(PENPAL.REQUEST_DAYS);
-}
-
-function isBlockedPair(db, a, b) {
-  return Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM penpal_blocks
-         WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)`,
-      )
-      .get(a, b, b, a),
+     SET status = 'expired', resolved_at = now()
+     WHERE status IN ('pending', 'passed') AND created_at <= now() - make_interval(secs => $1::int * 86400)`,
+    [PENPAL.REQUEST_DAYS],
   );
 }
 
-function pairHasMatch(db, a, b) {
+async function isBlockedPair(db, a, b) {
   return Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM penpal_matches
-         WHERE (user_a = ? AND user_b = ?) OR (user_a = ? AND user_b = ?)`,
-      )
-      .get(a, b, b, a),
+    await db.get(
+      `SELECT 1 AS x FROM penpal_blocks
+       WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1)`,
+      [a, b],
+    ),
+  );
+}
+
+async function pairHasMatch(db, a, b) {
+  return Boolean(
+    await db.get(
+      `SELECT 1 AS x FROM penpal_matches
+       WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1)`,
+      [a, b],
+    ),
   );
 }
 
@@ -149,37 +151,39 @@ function paceMatches(a, b) {
 }
 
 /** Bu hafta için eksik önerileri tamamlar; var olan öneriler hafta boyunca değişmez. */
-function fillSuggestions(db, me, week) {
-  const have = db
-    .prepare('SELECT COUNT(*) AS n FROM penpal_suggestions WHERE user_id = ? AND week_key = ?')
-    .get(me.id, week).n;
+async function fillSuggestions(db, me, week) {
+  const have = (
+    await db.get('SELECT COUNT(*)::int AS n FROM penpal_suggestions WHERE user_id = $1 AND week_key = $2', [
+      me.id,
+      week,
+    ])
+  ).n;
   const need = PENPAL.SUGGESTIONS_PER_WEEK - have;
   if (need <= 0) return;
 
   const myLangs = parseLanguages(me.penpal_languages);
-  const rows = db
-    .prepare(
-      `SELECT u.*,
-              EXISTS (SELECT 1 FROM penpal_suggestions s
-                      WHERE s.user_id = ?1 AND s.suggested_id = u.id) AS seen_before
-       FROM users u
-       WHERE u.penpal_open = 1 AND u.status = 'active' AND u.id != ?1
-         AND EXISTS (SELECT 1 FROM addresses a WHERE a.user_id = u.id)
-         AND NOT EXISTS (SELECT 1 FROM penpal_suggestions s
-                         WHERE s.user_id = ?1 AND s.suggested_id = u.id AND s.week_key = ?2)
-         AND NOT EXISTS (SELECT 1 FROM penpal_blocks b
-                         WHERE (b.blocker_id = u.id AND b.blocked_id = ?1)
-                            OR (b.blocker_id = ?1 AND b.blocked_id = u.id))
-         AND NOT EXISTS (SELECT 1 FROM penpal_requests r
-                         WHERE (r.from_id = u.id AND r.to_id = ?1)
-                            OR (r.from_id = ?1 AND r.to_id = u.id))
-         AND NOT EXISTS (SELECT 1 FROM penpal_matches m
-                         WHERE (m.user_a = u.id AND m.user_b = ?1)
-                            OR (m.user_a = ?1 AND m.user_b = u.id))
-         AND (SELECT COUNT(*) FROM penpal_requests r2
-              WHERE r2.to_id = u.id AND r2.status = 'pending') < ?3`,
-    )
-    .all(me.id, week, PENPAL.INBOX_CAP);
+  const rows = await db.all(
+    `SELECT u.*,
+            EXISTS (SELECT 1 FROM penpal_suggestions s
+                    WHERE s.user_id = $1 AND s.suggested_id = u.id) AS seen_before
+     FROM users u
+     WHERE u.penpal_open = 1 AND u.status = 'active' AND u.id != $1
+       AND EXISTS (SELECT 1 FROM addresses a WHERE a.user_id = u.id)
+       AND NOT EXISTS (SELECT 1 FROM penpal_suggestions s
+                       WHERE s.user_id = $1 AND s.suggested_id = u.id AND s.week_key = $2)
+       AND NOT EXISTS (SELECT 1 FROM penpal_blocks b
+                       WHERE (b.blocker_id = u.id AND b.blocked_id = $1)
+                          OR (b.blocker_id = $1 AND b.blocked_id = u.id))
+       AND NOT EXISTS (SELECT 1 FROM penpal_requests r
+                       WHERE (r.from_id = u.id AND r.to_id = $1)
+                          OR (r.from_id = $1 AND r.to_id = u.id))
+       AND NOT EXISTS (SELECT 1 FROM penpal_matches m
+                       WHERE (m.user_a = u.id AND m.user_b = $1)
+                          OR (m.user_a = $1 AND m.user_b = u.id))
+       AND (SELECT COUNT(*) FROM penpal_requests r2
+            WHERE r2.to_id = u.id AND r2.status = 'pending') < $3`,
+    [me.id, week, PENPAL.INBOX_CAP],
+  );
 
   const scored = [];
   for (const row of rows) {
@@ -194,35 +198,37 @@ function fillSuggestions(db, me, week) {
   }
   scored.sort((a, b) => b.score - a.score);
 
-  const insert = db.prepare(
-    'INSERT OR IGNORE INTO penpal_suggestions (user_id, week_key, suggested_id) VALUES (?, ?, ?)',
-  );
-  for (const item of scored.slice(0, need)) insert.run(me.id, week, item.id);
+  // Sırayla eklenir: seq sütunu önerilerin gösterilme sırasını tutar.
+  for (const item of scored.slice(0, need)) {
+    await db.run(
+      'INSERT INTO penpal_suggestions (user_id, week_key, suggested_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+      [me.id, week, item.id],
+    );
+  }
 }
 
-function listSuggestions(db, me) {
+async function listSuggestions(db, me) {
   const week = weekKey();
-  fillSuggestions(db, me, week);
-  const rows = db
-    .prepare(
-      `SELECT u.*,
-              (SELECT r.status FROM penpal_requests r
-               WHERE r.from_id = ?1 AND r.to_id = u.id ORDER BY r.id DESC LIMIT 1) AS my_request
-       FROM penpal_suggestions s
-       INNER JOIN users u ON u.id = s.suggested_id
-       WHERE s.user_id = ?1 AND s.week_key = ?2
-         AND u.penpal_open = 1 AND u.status = 'active'
-         AND NOT EXISTS (SELECT 1 FROM penpal_blocks b
-                         WHERE (b.blocker_id = u.id AND b.blocked_id = ?1)
-                            OR (b.blocker_id = ?1 AND b.blocked_id = u.id))
-         AND NOT EXISTS (SELECT 1 FROM penpal_requests r
-                         WHERE r.from_id = u.id AND r.to_id = ?1)
-         AND NOT EXISTS (SELECT 1 FROM penpal_matches m
-                         WHERE (m.user_a = u.id AND m.user_b = ?1)
-                            OR (m.user_a = ?1 AND m.user_b = u.id))
-       ORDER BY s.rowid`,
-    )
-    .all(me.id, week);
+  await fillSuggestions(db, me, week);
+  const rows = await db.all(
+    `SELECT u.*,
+            (SELECT r.status FROM penpal_requests r
+             WHERE r.from_id = $1 AND r.to_id = u.id ORDER BY r.id DESC LIMIT 1) AS my_request
+     FROM penpal_suggestions s
+     INNER JOIN users u ON u.id = s.suggested_id
+     WHERE s.user_id = $1 AND s.week_key = $2
+       AND u.penpal_open = 1 AND u.status = 'active'
+       AND NOT EXISTS (SELECT 1 FROM penpal_blocks b
+                       WHERE (b.blocker_id = u.id AND b.blocked_id = $1)
+                          OR (b.blocker_id = $1 AND b.blocked_id = u.id))
+       AND NOT EXISTS (SELECT 1 FROM penpal_requests r
+                       WHERE r.from_id = u.id AND r.to_id = $1)
+       AND NOT EXISTS (SELECT 1 FROM penpal_matches m
+                       WHERE (m.user_a = u.id AND m.user_b = $1)
+                          OR (m.user_a = $1 AND m.user_b = u.id))
+     ORDER BY s.seq`,
+    [me.id, week],
+  );
   return rows.map((row) => ({
     ...profileOf(row),
     // Geçilen istek gönderene "bekliyor" görünür; ret bildirimi yoktur.
@@ -232,22 +238,24 @@ function listSuggestions(db, me) {
 }
 
 function daysLeft(createdAt) {
-  const created = new Date(`${createdAt.replace(' ', 'T')}Z`).getTime();
+  const created = new Date(createdAt).getTime();
   const left = PENPAL.REQUEST_DAYS - (Date.now() - created) / 86_400_000;
   return Math.max(1, Math.ceil(left));
 }
 
-function limitsOf(db, me) {
-  const pendingOut = db
-    .prepare("SELECT COUNT(*) AS n FROM penpal_requests WHERE from_id = ? AND status IN ('pending', 'passed')")
-    .get(me.id).n;
-  const sentThisWeek = db
-    .prepare("SELECT COUNT(*) AS n FROM penpal_requests WHERE from_id = ? AND created_at > datetime('now', '-7 days')")
-    .get(me.id).n;
+async function limitsOf(db, me) {
+  const row = await db.get(
+    `SELECT
+       (SELECT COUNT(*)::int FROM penpal_requests
+         WHERE from_id = $1 AND status IN ('pending', 'passed')) AS pending_out,
+       (SELECT COUNT(*)::int FROM penpal_requests
+         WHERE from_id = $1 AND created_at > now() - make_interval(secs => 7 * 86400)) AS sent_this_week`,
+    [me.id],
+  );
   return {
-    pendingOut,
+    pendingOut: row.pending_out,
     maxPendingOut: PENPAL.MAX_PENDING_OUT,
-    sentThisWeek,
+    sentThisWeek: row.sent_this_week,
     weeklyRequests: PENPAL.WEEKLY_REQUESTS,
     noteMin: PENPAL.NOTE_MIN,
     noteMax: PENPAL.NOTE_MAX,
@@ -255,12 +263,12 @@ function limitsOf(db, me) {
   };
 }
 
-export function penpalOverview(db, me) {
-  reconcile(db);
+export async function penpalOverview(db, me) {
+  await reconcile(db);
   const settings = settingsOf(me);
   const base = {
     settings,
-    profileReady: hasAddress(db, me.id),
+    profileReady: await hasAddress(db, me.id),
     options: {
       languages: PENPAL_LANGUAGES,
       levels: PENPAL_LEVELS,
@@ -268,241 +276,247 @@ export function penpalOverview(db, me) {
       paces: PENPAL_PACES,
       maxLanguages: PENPAL.MAX_LANGUAGES,
     },
-    limits: limitsOf(db, me),
+    limits: await limitsOf(db, me),
   };
 
   // Açık eşleşmeler bölüm kapatılsa da görünür: adresler zaten paylaşılmıştır, kapatmak üyenin elinde.
-  const matches = db
-    .prepare(
-      `SELECT m.id AS match_id, m.created_at AS matched_at, a.encrypted_payload, u.*
+  // (u.* önce gelir: match_id ve matched_at takma adları üyenin sütunlarıyla çakışmaz.)
+  const matches = (
+    await db.all(
+      `SELECT u.*, m.id AS match_id, m.created_at AS matched_at, a.encrypted_payload
        FROM penpal_matches m
-       INNER JOIN users u ON u.id = CASE WHEN m.user_a = ?1 THEN m.user_b ELSE m.user_a END
+       INNER JOIN users u ON u.id = CASE WHEN m.user_a = $1 THEN m.user_b ELSE m.user_a END
        LEFT JOIN addresses a ON a.user_id = u.id
-       WHERE (m.user_a = ?1 OR m.user_b = ?1) AND m.status = 'open'
+       WHERE (m.user_a = $1 OR m.user_b = $1) AND m.status = 'open'
        ORDER BY m.id DESC`,
+      [me.id],
     )
-    .all(me.id)
-    .map((row) => ({
-      matchId: row.match_id,
-      matchedAt: row.matched_at,
-      profile: profileOf(row),
-      address: decryptAddress(row.encrypted_payload),
-    }));
+  ).map((row) => ({
+    matchId: row.match_id,
+    matchedAt: row.matched_at,
+    profile: profileOf(row),
+    address: decryptAddress(row.encrypted_payload),
+  }));
 
   if (!settings.open) return { ...base, suggestions: [], incoming: [], outgoing: [], matches };
 
-  const incoming = db
-    .prepare(
-      `SELECT r.id AS request_id, r.note, r.created_at AS requested_at, u.*
+  const incoming = (
+    await db.all(
+      `SELECT u.*, r.id AS request_id, r.note, r.created_at AS requested_at
        FROM penpal_requests r
        INNER JOIN users u ON u.id = r.from_id
-       WHERE r.to_id = ? AND r.status = 'pending'
+       WHERE r.to_id = $1 AND r.status = 'pending'
        ORDER BY r.id DESC`,
+      [me.id],
     )
-    .all(me.id)
-    .map((row) => ({
-      requestId: row.request_id,
-      note: row.note,
-      daysLeft: daysLeft(row.requested_at),
-      profile: profileOf(row),
-    }));
+  ).map((row) => ({
+    requestId: row.request_id,
+    note: row.note,
+    daysLeft: daysLeft(row.requested_at),
+    profile: profileOf(row),
+  }));
 
-  const outgoing = db
-    .prepare(
-      `SELECT r.id AS request_id, r.note, r.created_at AS requested_at, u.*
+  const outgoing = (
+    await db.all(
+      `SELECT u.*, r.id AS request_id, r.note, r.created_at AS requested_at
        FROM penpal_requests r
        INNER JOIN users u ON u.id = r.to_id
-       WHERE r.from_id = ? AND r.status IN ('pending', 'passed')
+       WHERE r.from_id = $1 AND r.status IN ('pending', 'passed')
        ORDER BY r.id DESC`,
+      [me.id],
     )
-    .all(me.id)
-    .map((row) => ({
-      requestId: row.request_id,
-      note: row.note,
-      daysLeft: daysLeft(row.requested_at),
-      profile: profileOf(row),
-    }));
+  ).map((row) => ({
+    requestId: row.request_id,
+    note: row.note,
+    daysLeft: daysLeft(row.requested_at),
+    profile: profileOf(row),
+  }));
 
-  return { ...base, suggestions: listSuggestions(db, me), incoming, outgoing, matches };
+  return { ...base, suggestions: await listSuggestions(db, me), incoming, outgoing, matches };
 }
 
 /** Bölümü açar, kapatır ya da tercihleri günceller. */
-export function savePenpalSettings(db, me, body) {
+export async function savePenpalSettings(db, me, body) {
   const open = body?.open === true;
   const languages = cleanLanguages(body?.languages);
   const length = PENPAL_LENGTHS.includes(body?.length) ? body.length : 'medium';
   const pace = PENPAL_PACES.includes(body?.pace) ? body.pace : 'any';
 
   if (open) {
-    if (!hasAddress(db, me.id)) fail('profile');
+    if (!(await hasAddress(db, me.id))) fail('profile');
     if (languages.length === 0) fail('languages');
     // 18 yaş ve "profilim önerilen üyelere gösterilsin" onayı ilk açılışta birlikte alınır.
     if (!me.penpal_consent_at && !(body?.adult === true && body?.listed === true)) fail('consent');
   }
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare(
+  await db.tx(async (t) => {
+    await t.run(
       `UPDATE users
-       SET penpal_open = ?, penpal_languages = ?, penpal_length = ?, penpal_pace = ?,
-           penpal_consent_at = CASE WHEN ? = 1 THEN COALESCE(penpal_consent_at, datetime('now')) ELSE penpal_consent_at END
-       WHERE id = ?`,
-    ).run(open ? 1 : 0, JSON.stringify(languages), length, pace, open ? 1 : 0, me.id);
+       SET penpal_open = $1, penpal_languages = $2, penpal_length = $3, penpal_pace = $4,
+           penpal_consent_at = CASE WHEN $1 = 1 THEN COALESCE(penpal_consent_at, now()) ELSE penpal_consent_at END
+       WHERE id = $5`,
+      [open ? 1 : 0, JSON.stringify(languages), length, pace, me.id],
+    );
 
     if (!open) {
       // Kapatınca bekleyen istekler sessizce düşer; açık eşleşmeler üye kapatana kadar kalır.
-      db.prepare(
-        `UPDATE penpal_requests SET status = 'withdrawn', resolved_at = datetime('now')
-         WHERE from_id = ? AND status IN ('pending', 'passed')`,
-      ).run(me.id);
-      db.prepare(
-        `UPDATE penpal_requests SET status = 'passed', resolved_at = datetime('now')
-         WHERE to_id = ? AND status = 'pending'`,
-      ).run(me.id);
+      await t.run(
+        `UPDATE penpal_requests SET status = 'withdrawn', resolved_at = now()
+         WHERE from_id = $1 AND status IN ('pending', 'passed')`,
+        [me.id],
+      );
+      await t.run(
+        `UPDATE penpal_requests SET status = 'passed', resolved_at = now()
+         WHERE to_id = $1 AND status = 'pending'`,
+        [me.id],
+      );
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 }
 
-export function sendPenpalRequest(db, me, targetId, rawNote) {
-  reconcile(db);
+export async function sendPenpalRequest(db, me, targetId, rawNote) {
+  await reconcile(db);
   if (!me.penpal_open) fail('not_open');
   const note = String(rawNote ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
   if (note.length < PENPAL.NOTE_MIN || note.length > PENPAL.NOTE_MAX) fail('note');
-  if (!Number.isInteger(targetId) || targetId <= 0 || targetId === me.id) fail('unavailable');
+  if (!isId(targetId) || targetId === me.id) fail('unavailable');
 
   // Yalnızca sana önerilmiş birine istek atabilirsin; kimlik deneyerek üye taranamaz.
-  const suggested = db
-    .prepare('SELECT 1 FROM penpal_suggestions WHERE user_id = ? AND suggested_id = ?')
-    .get(me.id, targetId);
+  const suggested = await db.get('SELECT 1 AS x FROM penpal_suggestions WHERE user_id = $1 AND suggested_id = $2', [
+    me.id,
+    targetId,
+  ]);
   if (!suggested) fail('unavailable');
 
-  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
-  if (!target || !target.penpal_open || target.status !== 'active' || !hasAddress(db, target.id)) {
+  const target = await db.get('SELECT * FROM users WHERE id = $1', [targetId]);
+  if (!target || !target.penpal_open || target.status !== 'active' || !(await hasAddress(db, target.id))) {
     fail('unavailable');
   }
-  if (isBlockedPair(db, me.id, target.id) || pairHasMatch(db, me.id, target.id)) fail('unavailable');
-  const earlier = db
-    .prepare(
-      `SELECT 1 FROM penpal_requests
-       WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)`,
-    )
-    .get(me.id, target.id, target.id, me.id);
+  if ((await isBlockedPair(db, me.id, target.id)) || (await pairHasMatch(db, me.id, target.id))) fail('unavailable');
+  const earlier = await db.get(
+    `SELECT 1 AS x FROM penpal_requests
+     WHERE (from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1)`,
+    [me.id, target.id],
+  );
   if (earlier) fail('unavailable');
 
-  const limits = limitsOf(db, me);
+  const limits = await limitsOf(db, me);
   if (limits.pendingOut >= PENPAL.MAX_PENDING_OUT) fail('pending_limit');
   if (limits.sentThisWeek >= PENPAL.WEEKLY_REQUESTS) fail('weekly_limit');
-  const inbox = db
-    .prepare("SELECT COUNT(*) AS n FROM penpal_requests WHERE to_id = ? AND status = 'pending'")
-    .get(target.id).n;
+  const inbox = (
+    await db.get("SELECT COUNT(*)::int AS n FROM penpal_requests WHERE to_id = $1 AND status = 'pending'", [target.id])
+  ).n;
   if (inbox >= PENPAL.INBOX_CAP) fail('unavailable');
 
-  db.prepare('INSERT INTO penpal_requests (from_id, to_id, note) VALUES (?, ?, ?)').run(me.id, target.id, note);
+  await db.run('INSERT INTO penpal_requests (from_id, to_id, note) VALUES ($1, $2, $3)', [me.id, target.id, note]);
 }
 
-function pendingRequestFor(db, me, requestId) {
-  reconcile(db);
-  if (!Number.isInteger(requestId) || requestId <= 0) fail('not_found');
-  const row = db
-    .prepare("SELECT * FROM penpal_requests WHERE id = ? AND to_id = ? AND status = 'pending'")
-    .get(requestId, me.id);
+async function pendingRequestFor(db, me, requestId) {
+  await reconcile(db);
+  if (!isId(requestId)) fail('not_found');
+  const row = await db.get("SELECT * FROM penpal_requests WHERE id = $1 AND to_id = $2 AND status = 'pending'", [
+    requestId,
+    me.id,
+  ]);
   if (!row) fail('not_found');
   return row;
 }
 
-export function acceptPenpalRequest(db, me, requestId) {
-  const request = pendingRequestFor(db, me, requestId);
+export async function acceptPenpalRequest(db, me, requestId) {
+  const request = await pendingRequestFor(db, me, requestId);
   if (!me.penpal_open) fail('not_open');
-  if (!hasAddress(db, me.id)) fail('profile');
+  if (!(await hasAddress(db, me.id))) fail('profile');
   if (
-    isBlockedPair(db, me.id, request.from_id) ||
-    pairHasMatch(db, me.id, request.from_id) ||
-    !hasAddress(db, request.from_id)
+    (await isBlockedPair(db, me.id, request.from_id)) ||
+    (await pairHasMatch(db, me.id, request.from_id)) ||
+    !(await hasAddress(db, request.from_id))
   ) {
     fail('not_found');
   }
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare(
-      "UPDATE penpal_requests SET status = 'accepted', resolved_at = datetime('now') WHERE id = ?",
-    ).run(request.id);
-    db.prepare('INSERT INTO penpal_matches (user_a, user_b, request_id) VALUES (?, ?, ?)').run(
+  await db.tx(async (t) => {
+    // İki üyeye özel kilit: aynı çift için aynı anda yürüyen iki kabul sıraya girer.
+    await t.run('SELECT pg_advisory_xact_lock($1::int, $2::int)', [
+      Math.min(me.id, request.from_id),
+      Math.max(me.id, request.from_id),
+    ]);
+    // İstek hâlâ bekliyorsa kabul edilir; aynı isteğin ikinci kabulü hiçbir satırı değiştirmez.
+    const accepted = await t.run(
+      "UPDATE penpal_requests SET status = 'accepted', resolved_at = now() WHERE id = $1 AND status = 'pending'",
+      [request.id],
+    );
+    // Kilit alındıktan sonra yeniden bakılır: çift için ikinci bir eşleşme oluşmaz.
+    if (accepted.rowCount !== 1 || (await pairHasMatch(t, me.id, request.from_id))) fail('not_found');
+    await t.run('INSERT INTO penpal_matches (user_a, user_b, request_id) VALUES ($1, $2, $3)', [
       request.from_id,
       me.id,
       request.id,
-    );
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+    ]);
+  });
 }
 
 /** Sessizce geçer: gönderen bunu görmez, isteği süresi dolana kadar "bekliyor" kalır. */
-export function passPenpalRequest(db, me, requestId) {
-  const request = pendingRequestFor(db, me, requestId);
-  db.prepare(
-    "UPDATE penpal_requests SET status = 'passed', resolved_at = datetime('now') WHERE id = ?",
-  ).run(request.id);
+export async function passPenpalRequest(db, me, requestId) {
+  const request = await pendingRequestFor(db, me, requestId);
+  await db.run("UPDATE penpal_requests SET status = 'passed', resolved_at = now() WHERE id = $1 AND status = 'pending'", [
+    request.id,
+  ]);
 }
 
-export function closePenpalMatch(db, me, matchId) {
-  if (!Number.isInteger(matchId) || matchId <= 0) fail('not_found');
-  const result = db
-    .prepare(
-      `UPDATE penpal_matches
-       SET status = 'closed', closed_at = datetime('now'), closed_by = ?1
-       WHERE id = ?2 AND status = 'open' AND (user_a = ?1 OR user_b = ?1)`,
-    )
-    .run(me.id, matchId);
-  if (result.changes === 0) fail('not_found');
+export async function closePenpalMatch(db, me, matchId) {
+  if (!isId(matchId)) fail('not_found');
+  const result = await db.run(
+    `UPDATE penpal_matches
+     SET status = 'closed', closed_at = now(), closed_by = $1
+     WHERE id = $2 AND status = 'open' AND (user_a = $1 OR user_b = $1)`,
+    [me.id, matchId],
+  );
+  if (result.rowCount === 0) fail('not_found');
 }
 
 /** Engeller; istenirse bildirim de kaydeder. Yalnızca karşılaştığın (önerilen, istek ya da eşleşme) üyeler için. */
-export function blockPenpal(db, me, targetId, { report = false, reason = '', details = '' } = {}) {
-  if (!Number.isInteger(targetId) || targetId <= 0 || targetId === me.id) fail('not_found');
-  const known = db
-    .prepare(
-      `SELECT 1 WHERE
-         EXISTS (SELECT 1 FROM penpal_suggestions WHERE user_id = ?1 AND suggested_id = ?2)
-         OR EXISTS (SELECT 1 FROM penpal_requests
-                    WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1))
-         OR EXISTS (SELECT 1 FROM penpal_matches
-                    WHERE (user_a = ?1 AND user_b = ?2) OR (user_a = ?2 AND user_b = ?1))`,
-    )
-    .get(me.id, targetId);
+export async function blockPenpal(db, me, targetId, { report = false, reason = '', details = '' } = {}) {
+  if (!isId(targetId) || targetId === me.id) fail('not_found');
+  const known = await db.get(
+    `SELECT 1 AS x WHERE
+       EXISTS (SELECT 1 FROM penpal_suggestions WHERE user_id = $1 AND suggested_id = $2)
+       OR EXISTS (SELECT 1 FROM penpal_requests
+                  WHERE (from_id = $1 AND to_id = $2) OR (from_id = $2 AND to_id = $1))
+       OR EXISTS (SELECT 1 FROM penpal_matches
+                  WHERE (user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1))`,
+    [me.id, targetId],
+  );
   if (!known) fail('not_found');
   if (report && !PENPAL_REPORT_REASONS.includes(reason)) fail('reason');
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    db.prepare('INSERT OR IGNORE INTO penpal_blocks (blocker_id, blocked_id) VALUES (?, ?)').run(me.id, targetId);
-    db.prepare(
+  await db.tx(async (t) => {
+    await t.run('INSERT INTO penpal_blocks (blocker_id, blocked_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+      me.id,
+      targetId,
+    ]);
+    await t.run(
       `UPDATE penpal_matches
-       SET status = 'closed', closed_at = datetime('now'), closed_by = ?1
-       WHERE status = 'open' AND ((user_a = ?1 AND user_b = ?2) OR (user_a = ?2 AND user_b = ?1))`,
-    ).run(me.id, targetId);
-    db.prepare(
-      `UPDATE penpal_requests SET status = 'passed', resolved_at = datetime('now')
-       WHERE from_id = ? AND to_id = ? AND status = 'pending'`,
-    ).run(targetId, me.id);
-    db.prepare(
-      `UPDATE penpal_requests SET status = 'withdrawn', resolved_at = datetime('now')
-       WHERE from_id = ? AND to_id = ? AND status IN ('pending', 'passed')`,
-    ).run(me.id, targetId);
+       SET status = 'closed', closed_at = now(), closed_by = $1
+       WHERE status = 'open' AND ((user_a = $1 AND user_b = $2) OR (user_a = $2 AND user_b = $1))`,
+      [me.id, targetId],
+    );
+    await t.run(
+      `UPDATE penpal_requests SET status = 'passed', resolved_at = now()
+       WHERE from_id = $1 AND to_id = $2 AND status = 'pending'`,
+      [targetId, me.id],
+    );
+    await t.run(
+      `UPDATE penpal_requests SET status = 'withdrawn', resolved_at = now()
+       WHERE from_id = $1 AND to_id = $2 AND status IN ('pending', 'passed')`,
+      [me.id, targetId],
+    );
     if (report) {
-      db.prepare(
-        'INSERT INTO penpal_reports (reporter_id, reported_id, reason, details) VALUES (?, ?, ?, ?)',
-      ).run(me.id, targetId, reason, String(details || '').slice(0, 400));
+      await t.run('INSERT INTO penpal_reports (reporter_id, reported_id, reason, details) VALUES ($1, $2, $3, $4)', [
+        me.id,
+        targetId,
+        reason,
+        String(details || '').slice(0, 400).replace(/\u0000/g, ''),
+      ]);
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 }

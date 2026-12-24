@@ -1,36 +1,27 @@
-// Davet bağlantıları ve davetle kayıt. PostgreSQL yerine PGlite (bellekte), SQLite için geçici dosya kullanılır;
-// gerçek veritabanlarına dokunulmaz. Çalıştır: npm test
-import test, { after } from 'node:test';
+// Davet bağlantıları ve davetle kayıt. PostgreSQL yerine bellekte PGlite kullanılır: bekleme listesi ve
+// uygulama, canlıdaki gibi aynı veritabanını paylaşır. Gerçek veritabanına dokunulmaz. Çalıştır: npm test
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import express from 'express';
 import { PGlite } from '@electric-sql/pglite';
 
-// server/db.js içe aktarılmadan önce: veriler geçici klasöre gider (data/iris.sqlite'a dokunulmaz).
-const TMP = mkdtempSync(path.join(os.tmpdir(), 'iris-davet-'));
-process.env.DB_PATH = path.join(TMP, 'deneme.sqlite');
-process.env.UPLOADS_DIR = path.join(TMP, 'uploads');
+// Denemeler hiçbir koşulda gerçek veritabanına bağlanmaz.
+delete process.env.DATABASE_URL;
 delete process.env.NODE_ENV;
 
 const { createWaitlistRouter, checkInvite, consumeInvite } = await import('../waitlist.js');
 const { createAppRouter } = await import('../api.js');
-const { getDb } = await import('../db.js');
-
-after(() => {
-  getDb().close();
-  rmSync(TMP, { recursive: true, force: true });
-});
+const { createDb, pgliteDriver } = await import('../db.js');
 
 const GIZLI = 'deneme-adresi-123';
 const SIFRE = 'deneme-sifresi-123';
 
 async function start(env = {}) {
   const lite = new PGlite();
+  const db = createDb(pgliteDriver(lite));
   const app = express();
   app.set('trust proxy', 1);
-  app.use('/api', createAppRouter({ getWaitlistDb: () => lite }));
+  app.use('/api', createAppRouter({ db, getWaitlistDb: () => lite }));
   app.use(createWaitlistRouter({ getDb: () => lite, env: { ADMIN_PATH: GIZLI, ADMIN_PASSWORD: SIFRE, ...env } }));
   const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -39,7 +30,7 @@ async function start(env = {}) {
   const post = (p, form, cookie = '') => fetch(`${base}/k/${GIZLI}${p}`, { method: 'POST', redirect: 'manual', headers: { Origin: base, Cookie: cookie }, body: new URLSearchParams(form) });
   const get = (p, cookie = '') => fetch(`${base}${p}`, { redirect: 'manual', headers: { Cookie: cookie } });
   const cookie = (await post('/giris', { sifre: SIFRE })).headers.get('set-cookie').split(';')[0];
-  // Her kayıt denemesi ayrı IP'den: bellekteki hız sınırı denemeleri birbirine karıştırmasın
+  // Her kayıt denemesi ayrı IP'den: hız sınırı denemeleri birbirine karıştırmasın
   const register = (body) => fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${++ip}` }, body: JSON.stringify({ password: 'cok-gizli-sifre', ...body }) });
   // Onayla (ya da yenile) ve sayfadaki bağlantıdan anahtarı çıkar
   const invite = async (id, islem = 'approved') => {
@@ -47,7 +38,7 @@ async function start(env = {}) {
     const html = await res.text();
     return { res, html, token: html.match(/\/login\?davet=([A-Za-z0-9_-]{43})/)?.[1] };
   };
-  return { lite, base, join, post, get, cookie, register, invite, stop: async () => { server.close(); await lite.close(); } };
+  return { lite, db, base, join, post, get, cookie, register, invite, stop: async () => { server.close(); await lite.close(); } };
 }
 
 test('onay davet üretir, bağlantı bir kez gösterilir, yalnızca özeti saklanır', async () => {
@@ -188,7 +179,7 @@ test('kayıt: yayında davet şart, davet e-postaya bağlı ve tek kullanımlık
   } finally {
     delete process.env.NODE_ENV;
   }
-  assert.equal(getDb().prepare("SELECT count(*) AS n FROM users WHERE email IN ('davetli@b.co', 'baskasi@b.co')").get().n, 1);
+  assert.equal((await s.db.get("SELECT count(*)::int AS n FROM users WHERE email IN ('davetli@b.co', 'baskasi@b.co')")).n, 1);
   await s.stop();
 });
 

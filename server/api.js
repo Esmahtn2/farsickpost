@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -12,11 +12,12 @@ import {
   randomToken,
   verifyPassword,
 } from './crypto.js';
-import { getDb, UPLOADS_DIR } from './db.js';
+import { getDb } from './db.js';
 import {
   drawCardFor,
   EXPIRY_DAYS,
   POST_DAYS,
+  hasProfileFields,
   isProfileReady,
   reconcileExpired,
   markCardPosted,
@@ -54,6 +55,10 @@ const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
 const SESSION_COOKIE = 'iris_session';
 const SESSION_DAYS = 30;
 const MAX_IMAGE_BYTES = 1_200_000;
+const PHOTO_NAME_RE = /^[a-z0-9-]{1,80}\.(jpg|png|webp)$/;
+
+/** Kullanıcıdan gelen kimlik INTEGER sütununa sığan pozitif bir tam sayı mı? */
+const isId = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
 
 function parseCookies(header) {
   const out = {};
@@ -97,7 +102,7 @@ function cleanText(value, maxLen) {
     .slice(0, maxLen);
 }
 
-function makeHandle(db, email) {
+async function makeHandle(db, email) {
   let base = email
     .split('@')[0]
     .toLowerCase()
@@ -107,16 +112,14 @@ function makeHandle(db, email) {
   // Sayfa adresi (/@kullanici) en az 2 karakter ister; kısa ya da Latin dışı e-posta adları için yedek ad.
   if (base.length < 2) base = 'messenger';
   let candidate = base;
-  while (db.prepare('SELECT 1 FROM users WHERE handle = ?').get(candidate)) {
+  while (await db.get('SELECT 1 AS x FROM users WHERE handle = $1', [candidate])) {
     candidate = `${base}-${crypto.randomInt(100, 999)}`;
   }
   return candidate;
 }
 
-function serializeUser(db, user) {
-  const addrRow = db
-    .prepare('SELECT encrypted_payload FROM addresses WHERE user_id = ?')
-    .get(user.id);
+async function serializeUser(db, user) {
+  const addrRow = await db.get('SELECT encrypted_payload FROM addresses WHERE user_id = $1', [user.id]);
   const address = decryptAddress(addrRow?.encrypted_payload) || {
     recipientName: '',
     line1: '',
@@ -143,14 +146,14 @@ function serializeUser(db, user) {
     travelCountry: user.travel_country || '',
     isTravelingMode: Boolean(user.travel_city && user.travel_city.trim()),
     receiveCredits: user.receive_credits,
-    profileReady: isProfileReady(db, user),
+    profileReady: hasProfileFields(user) && Boolean(addrRow?.encrypted_payload),
     penpalOpen: Boolean(user.penpal_open),
     address,
   };
 }
 
 /** Kullanıcının Boya Atlası rotalarını, kilometrelerini ve Pul Defterini hesaplar. */
-function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, publicView = false } = {}) {
+async function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, publicView = false } = {}) {
   const homeCoords = resolveCityCoords(user.city || 'İstanbul', user.country || 'TR');
   const home = {
     city: user.city || 'İstanbul',
@@ -160,30 +163,26 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, pu
 
   const favIds = new Set(
     viewerId
-      ? db
-          .prepare('SELECT card_id FROM card_favorites WHERE user_id = ?')
-          .all(viewerId)
-          .map((r) => r.card_id)
+      ? (await db.all('SELECT card_id FROM card_favorites WHERE user_id = $1', [viewerId])).map((r) => r.card_id)
       : [],
   );
 
   const statusFilter = includeTraveling ? "('stamped', 'traveling')" : "('stamped')";
-  const rows = db
-    .prepare(
-      `SELECT c.*,
-              s.display_name AS sender_name, s.city AS sender_city, s.country AS sender_country,
-              r.display_name AS recipient_name, r.city AS recipient_city, r.country AS recipient_country,
-              s.salon_public AS sender_public, r.salon_public AS recipient_public
-       FROM cards c
-       INNER JOIN users s ON s.id = c.sender_id
-       INNER JOIN users r ON r.id = c.recipient_id
-       WHERE (c.sender_id = ? OR c.recipient_id = ?)
-         AND c.status IN ${statusFilter}
-         AND NOT (c.status = 'traveling' AND c.recipient_id = ?)
-         ${publicView ? 'AND r.salon_public = 1' : ''}
-       ORDER BY COALESCE(c.stamped_at, c.sent_at) DESC`,
-    )
-    .all(user.id, user.id, user.id);
+  const rows = await db.all(
+    `SELECT c.*,
+            s.display_name AS sender_name, s.city AS sender_city, s.country AS sender_country,
+            r.display_name AS recipient_name, r.city AS recipient_city, r.country AS recipient_country,
+            s.salon_public AS sender_public, r.salon_public AS recipient_public
+     FROM cards c
+     INNER JOIN users s ON s.id = c.sender_id
+     INNER JOIN users r ON r.id = c.recipient_id
+     WHERE (c.sender_id = $1 OR c.recipient_id = $1)
+       AND c.status IN ${statusFilter}
+       AND NOT (c.status = 'traveling' AND c.recipient_id = $1)
+       ${publicView ? 'AND r.salon_public = 1' : ''}
+     ORDER BY COALESCE(c.stamped_at, c.sent_at) DESC`,
+    [user.id],
+  );
 
   const citiesSet = new Set();
   const trCitiesSet = new Set();
@@ -281,9 +280,9 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, pu
     };
   });
 
-  const penpals = db
-    .prepare('SELECT COUNT(*) AS n FROM penpal_matches WHERE user_a = ? OR user_b = ?')
-    .get(user.id, user.id).n;
+  const penpals = (
+    await db.get('SELECT COUNT(*)::int AS n FROM penpal_matches WHERE user_a = $1 OR user_b = $1', [user.id])
+  ).n;
   const book = buildStampBook(
     {
       completed: stampedCount,
@@ -302,7 +301,7 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, pu
   );
   const { stamps } = book;
   // Yeni açılan pullar yalnızca üyenin kendi görünümünde kaydedilir; kamuya açık duvar bir şey yazmaz.
-  const freshStamps = publicView ? [] : syncEarnedStamps(db, user.id, stamps);
+  const freshStamps = publicView ? [] : await syncEarnedStamps(db, user.id, stamps);
 
   return {
     home,
@@ -323,15 +322,10 @@ function buildAtlasData(db, user, { includeTraveling = true, viewerId = null, pu
   };
 }
 
-/** İsteğe bağlı base64 (data URL) kart fotoğrafını doğrular ve uploads/ klasörüne yazar. */
-/** Yüklenmiş bir fotoğraf dosyasını siler (yoksa sessizce geçer). */
-function removeCardPhoto(filename) {
-  if (!filename || !/^[a-z0-9-]+\.(jpg|png|webp)$/.test(filename)) return;
-  try {
-    unlinkSync(path.join(UPLOADS_DIR, filename));
-  } catch {
-    /* dosya zaten yok */
-  }
+/** Yüklenmiş bir fotoğrafı veritabanından siler (yoksa sessizce geçer). */
+async function removeCardPhoto(db, filename) {
+  if (!filename || !PHOTO_NAME_RE.test(filename)) return;
+  await db.run('DELETE FROM card_photos WHERE filename = $1', [filename]);
 }
 
 /** Fotoğrafı bu kullanıcı mı ekledi? (photo_by boşsa eski kayıt: alıcı eklemiştir.) */
@@ -339,7 +333,8 @@ function isPhotoMine(row, userId) {
   return Boolean(row.photo_path) && (row.photo_by ?? row.recipient_id) === userId;
 }
 
-function saveCardPhoto(dataUrl) {
+/** İsteğe bağlı base64 (data URL) kart fotoğrafını doğrular ve card_photos tablosuna yazar. */
+async function saveCardPhoto(db, dataUrl) {
   if (!dataUrl) return { ok: true, filename: null };
   const match = String(dataUrl).match(/^data:(image\/jpeg|image\/png|image\/webp);base64,([A-Za-z0-9+/=]+)$/);
   if (!match) return { ok: false, error: 'invalid_image' };
@@ -362,13 +357,13 @@ function saveCardPhoto(dataUrl) {
     return { ok: false, error: 'invalid_image' };
   }
 
-  // Konum (GPS), kamera ve metin bilgisi diske yazılmadan önce ayıklanır; ayıklanamayan dosya reddedilir.
+  // Konum (GPS), kamera ve metin bilgisi kaydedilmeden önce ayıklanır; ayıklanamayan dosya reddedilir.
   const clean = stripImageMetadata(mime, buffer);
   if (!clean) return { ok: false, error: 'invalid_image' };
 
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.${ext}`;
-  writeFileSync(path.join(UPLOADS_DIR, filename), clean);
+  await db.run('INSERT INTO card_photos (filename, mime, bytes) VALUES ($1, $2, $3)', [filename, mime, clean]);
   return { ok: true, filename };
 }
 
@@ -379,28 +374,57 @@ function daysBetween(isoA, isoB = new Date().toISOString()) {
   return Math.max(0, Math.floor((b - a) / 86_400_000));
 }
 
-/** getWaitlistDb: bekleme listesinin PostgreSQL havuzunu döndüren işlev (davet doğrulaması için); yoksa null. */
-export function createAppRouter({ getWaitlistDb = () => null } = {}) {
+/**
+ * Kart fotoğraflarını veritabanından sunar: GET /uploads/<dosya adı>.
+ * Dosya adı katı bir kalıba uymak zorundadır; klasör ayırıcısı ya da ".." içeren ad hiç aranmaz.
+ * Önbellek kısa tutulur: bildirim sonrası kaldırılan fotoğraf tarayıcıda en çok 10 dakika kalır.
+ */
+export function createUploadsRouter({ db = getDb() } = {}) {
   const router = express.Router();
-  const db = getDb();
+  router.get('/:filename', async (req, res) => {
+    const filename = String(req.params.filename || '');
+    if (!PHOTO_NAME_RE.test(filename)) return res.status(404).json({ error: 'not_found' });
+    const row = await db.get('SELECT mime, bytes FROM card_photos WHERE filename = $1', [filename]);
+    if (!row || !['image/jpeg', 'image/png', 'image/webp'].includes(row.mime)) {
+      return res.status(404).json({ error: 'not_found' });
+    }
+    const bytes = Buffer.from(row.bytes);
+    res.setHeader('Content-Type', row.mime);
+    res.setHeader('Content-Length', String(bytes.length));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    return res.end(bytes);
+  });
+  router.use((req, res) => res.status(404).json({ error: 'not_found' }));
+  return router;
+}
 
-  // Hız sınırı (bellekte). Giriş için yalnızca BAŞARISIZ denemeler sayılır:
+/**
+ * db: veri katmanı (varsayılan: getDb()).
+ * getWaitlistDb: bekleme listesinin PostgreSQL havuzunu döndüren işlev (davet doğrulaması için); yoksa null.
+ */
+export function createAppRouter({ db = getDb(), getWaitlistDb = () => null } = {}) {
+  const router = express.Router();
+
+  // Hız sınırı (veritabanında, rate_hits tablosu: sunucusuz ortamda da örnekler arasında ortaktır).
+  // Giriş için yalnızca BAŞARISIZ denemeler sayılır:
   //  - IP başına dakikada 10 başarısız giriş,
   //  - hesap (e-posta) başına 5 dakikada 10 başarısız giriş.
   // Kayıt için IP başına 10 dakikada 10 deneme sayılır. Başarılı giriş, çıkış ve /auth/me sayılmaz.
-  const failHits = new Map();
-  const recentHits = (key, windowMs) => {
-    const now = Date.now();
-    const recent = (failHits.get(key) || []).filter((t) => now - t < windowMs);
-    if (recent.length) failHits.set(key, recent);
-    else failHits.delete(key);
-    return recent;
-  };
-  const isOver = (key, windowMs, max) => recentHits(key, windowMs).length >= max;
-  const addHit = (key, windowMs) => {
-    const recent = recentHits(key, windowMs);
-    recent.push(Date.now());
-    failHits.set(key, recent);
+  // IP, e-posta ya da üye kimliği tabloya yazılmaz; yalnızca anahtarlı, geri çevrilemeyen SHA-256 özeti yazılır.
+  const hitKey = (key) =>
+    crypto.createHmac('sha256', process.env.DATABASE_URL || 'yerel').update(key).digest('hex');
+  const isOver = async (key, windowMs, max) =>
+    (
+      await db.get(
+        'SELECT COUNT(*)::int AS n FROM rate_hits WHERE key = $1 AND at > now() - make_interval(secs => $2::float8 / 1000)',
+        [hitKey(key), windowMs],
+      )
+    ).n >= max;
+  const addHit = async (key) => {
+    await db.run('INSERT INTO rate_hits (key) VALUES ($1)', [hitKey(key)]);
+    // En uzun pencereden (15 dakika) eski kayıtlar fırsat buldukça silinir.
+    await db.run('DELETE FROM rate_hits WHERE at < now() - make_interval(secs => $1::float8 / 1000)', [STAMP_WINDOW]);
   };
   const LOGIN_IP_WINDOW = 60_000;
   const LOGIN_ACCT_WINDOW = 300_000;
@@ -409,9 +433,6 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   // Damga: üye başına 15 dakikada 8 BAŞARISIZ deneme; başarılı damga sayılmaz.
   const STAMP_WINDOW = 900_000;
   const STAMP_LIMIT = 8;
-  setInterval(() => {
-    for (const key of [...failHits.keys()]) recentHits(key, STAMP_WINDOW);
-  }, 60_000).unref();
 
   // Bilinmeyen e-postada da bir scrypt doğrulaması çalışsın diye sabit sahte özet:
   // yanıt süresi hesabın var olup olmadığını ele vermez.
@@ -419,40 +440,46 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
   // Son görülme zamanını tazeler. Hesap hareketsizlik kuralıyla (auto_rested_at dolu)
   // dinlenmeye alınmışsa tekrar aktif yapar; üyenin kendi seçtiği dinlenme korunur.
-  const touchUser = (user) => {
-    db.prepare(
+  // Her istekte yazmamak için son görülme yalnızca bir saatten eskiyse güncellenir;
+  // hareketsizlikten dinlenen hesap ise beklemeden, ilk istekte uyanır.
+  const TOUCH_EVERY_MS = 3_600_000;
+  const touchUser = async (user) => {
+    const autoRested = user.status === 'resting' && Boolean(user.auto_rested_at);
+    const fresh = Date.now() - Date.parse(user.last_seen_at) < TOUCH_EVERY_MS;
+    if (fresh && !autoRested) return;
+    await db.run(
       `UPDATE users
-       SET last_seen_at = datetime('now'),
+       SET last_seen_at = now(),
            status = CASE WHEN status = 'resting' AND auto_rested_at IS NOT NULL THEN 'active' ELSE status END,
            auto_rested_at = CASE WHEN status = 'resting' AND auto_rested_at IS NOT NULL THEN NULL ELSE auto_rested_at END
-       WHERE id = ?`,
-    ).run(user.id);
-    if (user.status === 'resting' && user.auto_rested_at) {
+       WHERE id = $1`,
+      [user.id],
+    );
+    if (autoRested) {
       user.status = 'active';
       user.auto_rested_at = null;
     }
   };
 
   // Oturum çözümleme ara katmanı
-  router.use((req, _res, next) => {
+  router.use(async (req, _res, next) => {
     const cookies = parseCookies(req.headers.cookie);
     const raw = cookies[SESSION_COOKIE];
     if (!raw) return next();
 
-    const session = db
-      .prepare(
-        `SELECT s.user_id, u.*
-         FROM sessions s
-         INNER JOIN users u ON u.id = s.user_id
-         WHERE s.token_hash = ? AND s.expires_at > datetime('now')`,
-      )
-      .get(hashToken(raw));
+    const session = await db.get(
+      `SELECT s.user_id, u.*
+       FROM sessions s
+       INNER JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = $1 AND s.expires_at > now()`,
+      [hashToken(raw)],
+    );
 
     if (session) {
       req.user = session;
-      touchUser(session);
+      await touchUser(session);
     }
-    next();
+    return next();
   });
 
   const requireAuth = (req, res, next) => {
@@ -460,12 +487,13 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     return next();
   };
 
-  const createSession = (res, userId) => {
+  const createSession = async (res, userId) => {
     const sessionToken = randomToken(32);
-    db.prepare(`
-      INSERT INTO sessions (token_hash, user_id, expires_at)
-      VALUES (?, ?, datetime('now', '+' || ? || ' days'))
-    `).run(hashToken(sessionToken), userId, SESSION_DAYS);
+    await db.run(
+      `INSERT INTO sessions (token_hash, user_id, expires_at)
+       VALUES ($1, $2, now() + make_interval(secs => $3::int * 86400))`,
+      [hashToken(sessionToken), userId, SESSION_DAYS],
+    );
     setSessionCookie(res, sessionToken);
   };
 
@@ -474,7 +502,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   // Davet bağlantısındaki e-postayı kayıt formuna önceden yazmak için. Yalnızca geçersiz denemeler sayılır.
   router.get('/auth/invite', async (req, res) => {
     const key = `invite:${req.ip}`;
-    if (isOver(key, REGISTER_WINDOW, LIMIT)) {
+    if (await isOver(key, REGISTER_WINDOW, LIMIT)) {
       return res.status(429).json({ error: 'rate_limited' });
     }
     let invite = null;
@@ -486,7 +514,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       return res.status(503).json({ error: 'generic' });
     }
     if (!invite) {
-      addHit(key, REGISTER_WINDOW);
+      await addHit(key);
       return res.status(404).json({ error: 'invite_invalid' });
     }
     return res.json({ ok: true, email: invite.email });
@@ -495,10 +523,10 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   // Yayında kayıt yalnızca davetle: bekleme listesinde onaylanan kişiye panelden üretilen bağlantı gerekir.
   // Yerel geliştirmede davet gönderilmezse kayıt açık kalır; gönderilirse yine doğrulanır.
   router.post('/auth/register', express.json({ limit: '5kb' }), async (req, res) => {
-    if (isOver(`reg:${req.ip}`, REGISTER_WINDOW, LIMIT)) {
+    if (await isOver(`reg:${req.ip}`, REGISTER_WINDOW, LIMIT)) {
       return res.status(429).json({ error: 'rate_limited' });
     }
-    addHit(`reg:${req.ip}`, REGISTER_WINDOW);
+    await addHit(`reg:${req.ip}`);
 
     const inviteToken = typeof req.body?.invite === 'string' ? req.body.invite.trim() : '';
     if (!inviteToken && process.env.NODE_ENV === 'production') {
@@ -511,7 +539,8 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     const password = String(req.body?.password || '');
     const displayName = cleanText(req.body?.displayName, 60);
 
-    if (email.length > 254 || !EMAIL_RE.test(email)) {
+    // Denetim karakteri (ör. NUL) taşıyan adres PostgreSQL'e hiç gönderilmez.
+    if (email.length > 254 || !EMAIL_RE.test(email) || email.search(CONTROL_RE) !== -1) {
       return res.status(400).json({ error: 'email' });
     }
     if (password.length < 8 || password.length > 128) {
@@ -536,7 +565,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       }
     }
 
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    const existing = await db.get('SELECT id FROM users WHERE email = $1', [email]);
     if (existing) {
       return res.status(409).json({ error: 'email_taken' });
     }
@@ -555,78 +584,76 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
     let user;
     try {
-      const handle = makeHandle(db, email);
+      const handle = await makeHandle(db, email);
       const passwordHash = hashPassword(password);
-      const inserted = db
-        .prepare('INSERT INTO users (email, password_hash, handle, display_name) VALUES (?, ?, ?, ?)')
-        .run(email, passwordHash, handle, displayName);
-      user = db.prepare('SELECT * FROM users WHERE id = ?').get(inserted.lastInsertRowid);
+      user = await db.get(
+        'INSERT INTO users (email, password_hash, handle, display_name) VALUES ($1, $2, $3, $4) RETURNING *',
+        [email, passwordHash, handle, displayName],
+      );
     } catch (err) {
       // Davet tüketildi ama hesap açılamadı: panelden yeni bağlantı üretilmesi gerekir.
       if (inviteToken) console.error('[auth] davet tüketildi ama hesap açılamadı:', err.code || err.name);
       throw err;
     }
 
-    createSession(res, user.id);
-    return res.status(201).json({ ok: true, user: serializeUser(db, user) });
+    await createSession(res, user.id);
+    return res.status(201).json({ ok: true, user: await serializeUser(db, user) });
   });
 
-  router.post('/auth/login', express.json({ limit: '5kb' }), (req, res) => {
+  router.post('/auth/login', express.json({ limit: '5kb' }), async (req, res) => {
     const email = String(req.body?.email || '')
       .trim()
       .toLowerCase();
     const password = String(req.body?.password || '');
 
-    if (email.length > 254 || !EMAIL_RE.test(email) || !password) {
+    if (email.length > 254 || !EMAIL_RE.test(email) || email.search(CONTROL_RE) !== -1 || !password) {
       return res.status(400).json({ error: 'invalid_credentials' });
     }
 
     const ipKey = `login-ip:${req.ip}`;
     const acctKey = `login-acct:${email}`;
-    if (isOver(ipKey, LOGIN_IP_WINDOW, LIMIT) || isOver(acctKey, LOGIN_ACCT_WINDOW, LIMIT)) {
+    if ((await isOver(ipKey, LOGIN_IP_WINDOW, LIMIT)) || (await isOver(acctKey, LOGIN_ACCT_WINDOW, LIMIT))) {
       return res.status(429).json({ error: 'rate_limited' });
     }
 
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const user = await db.get('SELECT * FROM users WHERE email = $1', [email]);
     const canLogin = Boolean(user) && !user.is_demo;
     const passwordOk = verifyPassword(password, canLogin ? user.password_hash : DUMMY_PASSWORD_HASH);
     if (!canLogin || !passwordOk) {
-      addHit(ipKey, LOGIN_IP_WINDOW);
-      addHit(acctKey, LOGIN_ACCT_WINDOW);
+      await addHit(ipKey);
+      await addHit(acctKey);
       return res.status(401).json({ error: 'invalid_credentials' });
     }
 
     // Girişte son görülme tazelenir; hareketsizlikten dinlenmeye alınmış hesap geri açılır.
-    touchUser(user);
-    createSession(res, user.id);
-    return res.json({ ok: true, user: serializeUser(db, user) });
+    await touchUser(user);
+    await createSession(res, user.id);
+    return res.json({ ok: true, user: await serializeUser(db, user) });
   });
 
-  router.post('/auth/logout', (req, res) => {
+  router.post('/auth/logout', async (req, res) => {
     const cookies = parseCookies(req.headers.cookie);
     if (cookies[SESSION_COOKIE]) {
-      db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(
-        hashToken(cookies[SESSION_COOKIE]),
-      );
+      await db.run('DELETE FROM sessions WHERE token_hash = $1', [hashToken(cookies[SESSION_COOKIE])]);
     }
     clearSessionCookie(res);
     return res.json({ ok: true });
   });
 
-  router.get('/auth/me', (req, res) => {
+  router.get('/auth/me', async (req, res) => {
     if (!req.user) {
       return res.json({ authenticated: false, devMode: process.env.NODE_ENV !== 'production' });
     }
     return res.json({
       authenticated: true,
       devMode: process.env.NODE_ENV !== 'production',
-      user: serializeUser(db, req.user),
+      user: await serializeUser(db, req.user),
     });
   });
 
   /* -------------------- Profil & Şifreli Adres Kasası -------------------- */
 
-  router.put('/profile', requireAuth, express.json({ limit: '16kb' }), (req, res) => {
+  router.put('/profile', requireAuth, express.json({ limit: '16kb' }), async (req, res) => {
     const body = req.body ?? {};
     const displayName = cleanText(body.displayName, 60);
     const city = cleanText(body.city, 80);
@@ -665,77 +692,72 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       return res.status(400).json({ error: 'address' });
     }
 
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      db.prepare(`
-        UPDATE users
-        SET display_name = ?, city = ?, country = ?, languages = ?,
-            bio = ?, tastes = ?, status = ?, match_scope = ?, salon_public = ?,
-            travel_city = ?, travel_country = ?,
-            auto_rested_at = NULL -- durumu üye kendisi belirledi
-        WHERE id = ?
-      `).run(
-        displayName,
-        city,
-        country,
-        languages,
-        bio,
-        tastes,
-        status,
-        matchScope,
-        salonPublic,
-        travelCity,
-        travelCountry,
-        req.user.id,
+    const encrypted = encryptAddress(cleanAddr);
+    const updated = await db.tx(async (t) => {
+      const row = await t.get(
+        `UPDATE users
+         SET display_name = $1, city = $2, country = $3, languages = $4,
+             bio = $5, tastes = $6, status = $7, match_scope = $8, salon_public = $9,
+             travel_city = $10, travel_country = $11,
+             auto_rested_at = NULL -- durumu üye kendisi belirledi
+         WHERE id = $12
+         RETURNING *`,
+        [
+          displayName,
+          city,
+          country,
+          languages,
+          bio,
+          tastes,
+          status,
+          matchScope,
+          salonPublic,
+          travelCity,
+          travelCountry,
+          req.user.id,
+        ],
       );
 
-      const encrypted = encryptAddress(cleanAddr);
-      db.prepare(`
-        INSERT INTO addresses (user_id, encrypted_payload, updated_at)
-        VALUES (?, ?, datetime('now'))
-        ON CONFLICT(user_id) DO UPDATE SET
-          encrypted_payload = excluded.encrypted_payload,
-          updated_at = datetime('now')
-      `).run(req.user.id, encrypted);
+      await t.run(
+        `INSERT INTO addresses (user_id, encrypted_payload, updated_at)
+         VALUES ($1, $2, now())
+         ON CONFLICT (user_id) DO UPDATE SET
+           encrypted_payload = EXCLUDED.encrypted_payload,
+           updated_at = now()`,
+        [req.user.id, encrypted],
+      );
+      return row;
+    });
 
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-
-    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    return res.json({ ok: true, user: serializeUser(db, updated) });
+    return res.json({ ok: true, user: await serializeUser(db, updated) });
   });
 
   /* -------------------- Yazı Masası (Desk) & Kart Çekme -------------------- */
 
-  router.get('/desk', requireAuth, (req, res) => {
-    reconcileExpired(db);
+  router.get('/desk', requireAuth, async (req, res) => {
+    await reconcileExpired(db);
 
-    const travelingRows = db
-      .prepare(
-        `SELECT c.*, u.handle, u.display_name, u.city, u.country, u.languages, u.bio, u.tastes, a.encrypted_payload
-         FROM cards c
-         INNER JOIN users u ON u.id = c.recipient_id
-         LEFT JOIN addresses a ON a.user_id = u.id
-         WHERE c.sender_id = ? AND c.status = 'traveling'
-         ORDER BY c.sent_at DESC`,
-      )
-      .all(req.user.id);
+    const travelingRows = await db.all(
+      `SELECT c.*, u.handle, u.display_name, u.city, u.country, u.languages, u.bio, u.tastes, a.encrypted_payload
+       FROM cards c
+       INNER JOIN users u ON u.id = c.recipient_id
+       LEFT JOIN addresses a ON a.user_id = u.id
+       WHERE c.sender_id = $1 AND c.status = 'traveling'
+       ORDER BY c.sent_at DESC`,
+      [req.user.id],
+    );
 
-    const stats = db
-      .prepare(
-        `SELECT
-           (SELECT COUNT(*) FROM cards WHERE sender_id = ? AND status = 'stamped') AS sentStamped,
-           (SELECT COUNT(*) FROM cards WHERE recipient_id = ? AND status = 'stamped') AS receivedStamped,
-           -- Alıcıya yalnızca sayı söylenir ve yalnızca gönderenin "postaladım" dediği kartlar sayılır.
-           (SELECT COUNT(*) FROM cards
-             WHERE recipient_id = ? AND status = 'traveling' AND posted_at IS NOT NULL) AS incomingTraveling`,
-      )
-      .get(req.user.id, req.user.id, req.user.id);
+    const stats = await db.get(
+      `SELECT
+         (SELECT COUNT(*)::int FROM cards WHERE sender_id = $1 AND status = 'stamped') AS sent_stamped,
+         (SELECT COUNT(*)::int FROM cards WHERE recipient_id = $1 AND status = 'stamped') AS received_stamped,
+         -- Alıcıya yalnızca sayı söylenir ve yalnızca gönderenin "postaladım" dediği kartlar sayılır.
+         (SELECT COUNT(*)::int FROM cards
+           WHERE recipient_id = $1 AND status = 'traveling' AND posted_at IS NOT NULL) AS incoming_traveling`,
+      [req.user.id],
+    );
 
-    const limit = slotLimitForSender(db, req.user.id);
+    const limit = await slotLimitForSender(db, req.user.id);
 
     const traveling = travelingRows.map((row) => ({
       id: row.id,
@@ -764,7 +786,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     }));
 
     return res.json({
-      profileReady: isProfileReady(db, req.user),
+      profileReady: await isProfileReady(db, req.user),
       assets: { deskTop: optionalAsset('desk-top.jpg') },
       home: { city: req.user.city || '', country: req.user.country || '' },
       travelMode: req.user.travel_city
@@ -772,16 +794,16 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
         : null,
       slots: { used: traveling.length, limit },
       stats: {
-        sentStamped: Number(stats.sentStamped || 0),
-        receivedStamped: Number(stats.receivedStamped || 0),
-        incomingTraveling: Number(stats.incomingTraveling || 0),
+        sentStamped: Number(stats.sent_stamped || 0),
+        receivedStamped: Number(stats.received_stamped || 0),
+        incomingTraveling: Number(stats.incoming_traveling || 0),
       },
       traveling,
     });
   });
 
-  router.post('/cards/draw', requireAuth, (req, res) => {
-    const result = drawCardFor(db, req.user);
+  router.post('/cards/draw', requireAuth, async (req, res) => {
+    const result = await drawCardFor(db, req.user);
     if (result.error) {
       const code =
         result.error === 'profile_incomplete'
@@ -795,8 +817,8 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   });
 
   // Gönderen kartı posta kutusuna attığını işaretler.
-  router.post('/cards/:id/posted', requireAuth, (req, res) => {
-    const result = markCardPosted(db, req.user, Number(req.params.id));
+  router.post('/cards/:id/posted', requireAuth, async (req, res) => {
+    const result = await markCardPosted(db, req.user, Number(req.params.id));
     if (result.error) {
       return res.status(result.error === 'not_found' ? 404 : 409).json(result);
     }
@@ -805,16 +827,18 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
   /* -------------------- Damgala (Kart Kayıt) -------------------- */
 
-  router.post('/cards/stamp', requireAuth, express.json({ limit: '2mb' }), (req, res) => {
-    const { code, note, photoDataUrl } = req.body ?? {};
+  router.post('/cards/stamp', requireAuth, express.json({ limit: '2mb' }), async (req, res) => {
+    const { code, photoDataUrl } = req.body ?? {};
+    // NUL baytı PostgreSQL metin sütununa yazılamaz; nottan ayıklanır.
+    const note = String(req.body?.note || '').replace(/\u0000/g, '');
 
     const stampKey = `stamp:${req.user.id}`;
-    if (isOver(stampKey, STAMP_WINDOW, STAMP_LIMIT)) {
+    if (await isOver(stampKey, STAMP_WINDOW, STAMP_LIMIT)) {
       return res.status(429).json({ error: 'rate_limited' });
     }
     // Başkasına ait kod da "bulunamadı" döner (404): kodun var olup olmadığı söylenmez.
-    const stampFailed = (failure) => {
-      addHit(stampKey, STAMP_WINDOW);
+    const stampFailed = async (failure) => {
+      await addHit(stampKey);
       const status =
         failure.error === 'not_found'
           ? 404
@@ -826,16 +850,16 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       return res.status(status).json(failure);
     };
 
-    // Kod, fotoğraf diske yazılmadan önce doğrulanır: başarısız deneme dosya yazıp silmez.
-    const checked = findStampableCard(db, req.user, code);
+    // Kod, fotoğraf kaydedilmeden önce doğrulanır: başarısız deneme fotoğraf yazıp silmez.
+    const checked = await findStampableCard(db, req.user, code);
     if (checked.error) return stampFailed(checked);
 
-    const saved = saveCardPhoto(photoDataUrl);
+    const saved = await saveCardPhoto(db, photoDataUrl);
     if (!saved.ok) {
       return res.status(400).json({ error: saved.error });
     }
 
-    const result = stampCardFor(db, req.user, {
+    const result = await stampCardFor(db, req.user, {
       code,
       note,
       photoPath: saved.filename,
@@ -843,18 +867,17 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
     // Kart damgalanamadıysa ya da kartta zaten fotoğraf varsa yeni yükleme kullanılmaz.
     if (saved.filename && (result.error || result.stamped.photoKept)) {
-      removeCardPhoto(saved.filename);
+      await removeCardPhoto(db, saved.filename);
     }
 
     if (result.error) return stampFailed(result);
 
     // Gönderene arka planda "Kartın ulaştı" e-postası gönder (RESEND_API_KEY varsa)
-    const senderRow = db
-      .prepare(
-        `SELECT u.email, u.display_name FROM cards c
-         INNER JOIN users u ON u.id = c.sender_id WHERE c.id = ?`,
-      )
-      .get(result.stamped.id);
+    const senderRow = await db.get(
+      `SELECT u.email, u.display_name FROM cards c
+       INNER JOIN users u ON u.id = c.sender_id WHERE c.id = $1`,
+      [result.stamped.id],
+    );
     if (senderRow && isMailConfigured()) {
       sendStampedEmail({
         to: senderRow.email,
@@ -867,13 +890,12 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     }
 
     // Paylaşılabilir görsel için yalnızca şehir, ülke, km ve gün; gönderenin duvarı gizliyse şehri boş kalır.
-    const shareRow = db
-      .prepare(
-        `SELECT c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
-                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public
-         FROM cards c INNER JOIN users s ON s.id = c.sender_id WHERE c.id = ?`,
-      )
-      .get(result.stamped.id);
+    const shareRow = await db.get(
+      `SELECT c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
+              s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public
+       FROM cards c INNER JOIN users s ON s.id = c.sender_id WHERE c.id = $1`,
+      [result.stamped.id],
+    );
     let share = null;
     if (shareRow) {
       const fromCity = shareRow.origin_city || shareRow.sender_city;
@@ -898,14 +920,11 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
   /* -------------------- Mektup Defteri (Ledger) & Favoriler -------------------- */
 
-  router.get('/ledger', requireAuth, (req, res) => {
-    reconcileExpired(db);
+  router.get('/ledger', requireAuth, async (req, res) => {
+    await reconcileExpired(db);
 
     const favIds = new Set(
-      db
-        .prepare('SELECT card_id FROM card_favorites WHERE user_id = ?')
-        .all(req.user.id)
-        .map((r) => r.card_id),
+      (await db.all('SELECT card_id FROM card_favorites WHERE user_id = $1', [req.user.id])).map((r) => r.card_id),
     );
     const homeCoords = resolveCityCoords(req.user.city || 'İstanbul', req.user.country || 'TR');
     // Çıkış yeri kartın yola çıktığı şehirdir (yolculuk modu); boşsa gönderenin şehri kullanılır.
@@ -914,16 +933,16 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       country: row.origin_country || country,
     });
 
-    const received = db
-      .prepare(
+    const received = (
+      await db.all(
         `SELECT c.*, u.display_name AS peer_name, u.city AS peer_city, u.country AS peer_country
          FROM cards c
          INNER JOIN users u ON u.id = c.sender_id
-         WHERE c.recipient_id = ? AND c.status = 'stamped'
+         WHERE c.recipient_id = $1 AND c.status = 'stamped'
          ORDER BY c.stamped_at DESC`,
+        [req.user.id],
       )
-      .all(req.user.id)
-      .map((row) => {
+    ).map((row) => {
         const from = originOf(row, row.peer_city, row.peer_country);
         return {
           id: row.id,
@@ -943,16 +962,16 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
         };
       });
 
-    const sent = db
-      .prepare(
+    const sent = (
+      await db.all(
         `SELECT c.*, u.display_name AS peer_name, u.city AS peer_city, u.country AS peer_country
          FROM cards c
          INNER JOIN users u ON u.id = c.recipient_id
-         WHERE c.sender_id = ? AND c.status IN ('stamped', 'expired')
+         WHERE c.sender_id = $1 AND c.status IN ('stamped', 'expired')
          ORDER BY COALESCE(c.stamped_at, c.expired_at, c.sent_at) DESC`,
+        [req.user.id],
       )
-      .all(req.user.id)
-      .map((row) => ({
+    ).map((row) => ({
         id: row.id,
         code: row.code,
         direction: 'sent',
@@ -976,20 +995,19 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     return res.json({ received, sent });
   });
 
-  router.post('/cards/:id/favorite', requireAuth, (req, res) => {
+  router.post('/cards/:id/favorite', requireAuth, async (req, res) => {
     const cardId = Number(req.params.id);
-    if (!Number.isInteger(cardId) || cardId <= 0) {
+    if (!isId(cardId)) {
       return res.status(400).json({ error: 'invalid_id' });
     }
 
-    const card = db
-      .prepare(
-        `SELECT c.id, c.sender_id, c.recipient_id, c.status, r.salon_public AS recipient_public
-         FROM cards c
-         INNER JOIN users r ON r.id = c.recipient_id
-         WHERE c.id = ?`,
-      )
-      .get(cardId);
+    const card = await db.get(
+      `SELECT c.id, c.sender_id, c.recipient_id, c.status, r.salon_public AS recipient_public
+       FROM cards c
+       INNER JOIN users r ON r.id = c.recipient_id
+       WHERE c.id = $1`,
+      [cardId],
+    );
 
     // Yalnızca ulaşmış (damgalanmış) kartlar favorilenebilir; yoldaki kart alıcıya görünmez.
     // Başkasının kartı sergi kuralıyla görünür: yalnızca ALICININ duvarı açıksa.
@@ -999,56 +1017,53 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       return res.status(404).json({ error: 'not_found' });
     }
 
-    const existing = db
-      .prepare('SELECT 1 FROM card_favorites WHERE user_id = ? AND card_id = ?')
-      .get(req.user.id, cardId);
-
-    if (existing) {
-      db.prepare('DELETE FROM card_favorites WHERE user_id = ? AND card_id = ?').run(
-        req.user.id,
-        cardId,
-      );
+    // Önce silmeyi dener; silinen satır yoksa ekler. Aynı anda gelen iki istek hata üretmez.
+    const removed = await db.run('DELETE FROM card_favorites WHERE user_id = $1 AND card_id = $2', [
+      req.user.id,
+      cardId,
+    ]);
+    if (removed.rowCount > 0) {
       return res.json({ ok: true, isFavorite: false });
     }
 
-    db.prepare('INSERT INTO card_favorites (user_id, card_id) VALUES (?, ?)').run(
+    await db.run('INSERT INTO card_favorites (user_id, card_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
       req.user.id,
       cardId,
-    );
+    ]);
     return res.json({ ok: true, isFavorite: true });
   });
 
   /* -------------------- Boya Atlası & Pul Defteri -------------------- */
 
-  router.get('/atlas', requireAuth, (req, res) => {
-    reconcileExpired(db);
+  router.get('/atlas', requireAuth, async (req, res) => {
+    await reconcileExpired(db);
     return res.json(
-      buildAtlasData(db, req.user, { includeTraveling: true, viewerId: req.user.id }),
+      await buildAtlasData(db, req.user, { includeTraveling: true, viewerId: req.user.id }),
     );
   });
 
   /* -------------------- Yıllık Posta Özeti (yalnızca üyenin kendi kartları) -------------------- */
 
-  router.get('/summary', requireAuth, (req, res) => {
-    reconcileExpired(db);
+  router.get('/summary', requireAuth, async (req, res) => {
+    await reconcileExpired(db);
     // Yeni kazanılan pullar user_stamps tablosuna yazılsın diye Pul Defteri bir kez hesaplanır.
-    buildAtlasData(db, req.user, { viewerId: req.user.id });
+    await buildAtlasData(db, req.user, { viewerId: req.user.id });
 
     const me = req.user.id;
-    const year = String(new Date().getUTCFullYear());
-    const rows = db
-      .prepare(
-        `SELECT c.sender_id, c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
-                s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
-                r.city AS recipient_city, r.country AS recipient_country, r.salon_public AS recipient_public
-         FROM cards c
-         INNER JOIN users s ON s.id = c.sender_id
-         INNER JOIN users r ON r.id = c.recipient_id
-         WHERE (c.sender_id = ? OR c.recipient_id = ?)
-           AND c.status = 'stamped'
-           AND substr(c.stamped_at, 1, 4) = ?`,
-      )
-      .all(me, me, year);
+    // Yıl, eskisi gibi UTC takvimine göre sayılır.
+    const year = new Date().getUTCFullYear();
+    const rows = await db.all(
+      `SELECT c.sender_id, c.sent_at, c.stamped_at, c.origin_city, c.origin_country,
+              s.city AS sender_city, s.country AS sender_country, s.salon_public AS sender_public,
+              r.city AS recipient_city, r.country AS recipient_country, r.salon_public AS recipient_public
+       FROM cards c
+       INNER JOIN users s ON s.id = c.sender_id
+       INNER JOIN users r ON r.id = c.recipient_id
+       WHERE (c.sender_id = $1 OR c.recipient_id = $1)
+         AND c.status = 'stamped'
+         AND EXTRACT(YEAR FROM c.stamped_at AT TIME ZONE 'UTC')::int = $2`,
+      [me, year],
+    );
 
     let sent = 0;
     let received = 0;
@@ -1092,14 +1107,18 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       if (!busiestMonth || count > busiestMonth.count) busiestMonth = { month, count };
     }
 
-    const stampsEarned = db
-      .prepare('SELECT COUNT(*) AS n FROM user_stamps WHERE user_id = ? AND substr(earned_at, 1, 4) = ?')
-      .get(me, year).n;
-    const penpals = db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM penpal_matches WHERE (user_a = ? OR user_b = ?) AND substr(created_at, 1, 4) = ?',
+    const stampsEarned = (
+      await db.get(
+        "SELECT COUNT(*)::int AS n FROM user_stamps WHERE user_id = $1 AND EXTRACT(YEAR FROM earned_at AT TIME ZONE 'UTC')::int = $2",
+        [me, year],
       )
-      .get(me, me, year).n;
+    ).n;
+    const penpals = (
+      await db.get(
+        "SELECT COUNT(*)::int AS n FROM penpal_matches WHERE (user_a = $1 OR user_b = $1) AND EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC')::int = $2",
+        [me, year],
+      )
+    ).n;
 
     return res.json({
       year: Number(year),
@@ -1119,14 +1138,15 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
   /* -------------------- Kamuya Açık Sergi Duvarı (/@handle) -------------------- */
 
-  router.get('/salon/:handle', (req, res) => {
-    reconcileExpired(db);
+  router.get('/salon/:handle', async (req, res) => {
+    await reconcileExpired(db);
     const handle = String(req.params.handle || '')
       .trim()
       .toLowerCase();
-    if (!handle) return res.status(404).json({ error: 'not_found' });
+    // Denetim karakteri (ör. NUL) taşıyan ad hiçbir üyenin adı olamaz; veritabanına sorulmaz.
+    if (!handle || handle.search(CONTROL_RE) !== -1) return res.status(404).json({ error: 'not_found' });
 
-    const owner = db.prepare('SELECT * FROM users WHERE handle = ?').get(handle);
+    const owner = await db.get('SELECT * FROM users WHERE handle = $1', [handle]);
     if (!owner) return res.status(404).json({ error: 'not_found' });
 
     const isSelf = req.user?.id === owner.id;
@@ -1134,7 +1154,7 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
       return res.status(403).json({ error: 'private_salon' });
     }
 
-    const atlas = buildAtlasData(db, owner, {
+    const atlas = await buildAtlasData(db, owner, {
       includeTraveling: false,
       viewerId: req.user?.id || null,
       // Sahibi kendi duvarına bakmıyorsa karşı tarafın gizliliği korunur.
@@ -1160,8 +1180,8 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   /* -------------------- Topluluk Galerisi & Temalar -------------------- */
 
   // Sergi yalnızca giriş yapmış üyelere açıktır.
-  router.get('/gallery', requireAuth, (req, res) => {
-    reconcileExpired(db);
+  router.get('/gallery', requireAuth, async (req, res) => {
+    await reconcileExpired(db);
 
     // Gizlilik kuralı: kart yalnızca ALICININ duvarı açıksa sergilenir (not ve fotoğraf alıcıya aittir).
     // Gönderenin duvarı kapalıysa adı, kullanıcı adı, çıkış şehri ve ülkesi döndürülmez.
@@ -1176,10 +1196,12 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
          WHERE c.status = 'stamped'
            AND r.salon_public = 1`;
     const offset = Math.max(0, Math.min(5000, Number.parseInt(req.query.offset, 10) || 0));
-    const rows = db.prepare(`${gallerySelect} ORDER BY c.stamped_at DESC LIMIT 24 OFFSET ?`).all(offset);
-    const total = db
-      .prepare(`SELECT COUNT(*) AS n FROM cards c INNER JOIN users r ON r.id = c.recipient_id WHERE c.status = 'stamped' AND r.salon_public = 1`)
-      .get().n;
+    const rows = await db.all(`${gallerySelect} ORDER BY c.stamped_at DESC LIMIT 24 OFFSET $1`, [offset]);
+    const total = (
+      await db.get(
+        `SELECT COUNT(*)::int AS n FROM cards c INNER JOIN users r ON r.id = c.recipient_id WHERE c.status = 'stamped' AND r.salon_public = 1`,
+      )
+    ).n;
 
     // Bugünün kartı: aynı sergi kuralları, yalnızca fotoğraflı kartlar. Seçim İstanbul takvim gününün
     // karmasından gelir; böylece gün boyunca herkes aynı kartı görür. Bugün damgalananlar ertesi güne kalır.
@@ -1187,10 +1209,12 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     // Göndericinin eklediği fotoğraf, göndericinin duvarı kapalıysa sergilenmez (bugünün kartı için de).
     const photoFilter =
       "AND c.photo_path IS NOT NULL AND c.photo_path != '' AND NOT (COALESCE(c.photo_by, c.recipient_id) = c.sender_id AND COALESCE(s.salon_public, 0) != 1)";
-    let photoRows = db
-      .prepare(`${gallerySelect} ${photoFilter} AND c.stamped_at < ? ORDER BY c.id`)
-      .all(today);
-    if (photoRows.length === 0) photoRows = db.prepare(`${gallerySelect} ${photoFilter} ORDER BY c.id`).all();
+    // "Bugünden önce" sınırı eskisi gibi: damga zamanının UTC günü, İstanbul'un bugünkü tarihinden küçük olmalı.
+    let photoRows = await db.all(
+      `${gallerySelect} ${photoFilter} AND c.stamped_at < $1::timestamptz ORDER BY c.id`,
+      [`${today}T00:00:00Z`],
+    );
+    if (photoRows.length === 0) photoRows = await db.all(`${gallerySelect} ${photoFilter} ORDER BY c.id`);
     let dayHash = 2166136261;
     for (const ch of today) dayHash = Math.imul(dayHash ^ ch.charCodeAt(0), 16777619) >>> 0;
     const featuredRow = photoRows.length ? photoRows[dayHash % photoRows.length] : null;
@@ -1242,10 +1266,10 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
 
   // Karta fotoğraf ekleme: gönderen her zaman, alıcı kart damgalandıktan sonra.
   // Kart başına tek fotoğraf; ilk ekleyenin fotoğrafı kalır, yalnızca o değiştirebilir.
-  const photoCardFor = (req) => {
+  const photoCardFor = async (req) => {
     const cardId = Number(req.params.id);
-    if (!Number.isInteger(cardId) || cardId <= 0) return { status: 400, error: 'invalid_id' };
-    const card = db.prepare('SELECT * FROM cards WHERE id = ?').get(cardId);
+    if (!isId(cardId)) return { status: 400, error: 'invalid_id' };
+    const card = await db.get('SELECT * FROM cards WHERE id = $1', [cardId]);
     if (!card) return { status: 404, error: 'not_found' };
     const isSender = card.sender_id === req.user.id;
     const isRecipient = card.recipient_id === req.user.id && card.status === 'stamped';
@@ -1254,53 +1278,52 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     return { card };
   };
 
-  router.put('/cards/:id/photo', requireAuth, express.json({ limit: '2mb' }), (req, res) => {
-    const found = photoCardFor(req);
+  router.put('/cards/:id/photo', requireAuth, express.json({ limit: '2mb' }), async (req, res) => {
+    const found = await photoCardFor(req);
     if (found.error) return res.status(found.status).json({ error: found.error });
 
-    const saved = saveCardPhoto(req.body?.photoDataUrl);
+    const saved = await saveCardPhoto(db, req.body?.photoDataUrl);
     if (!saved.ok) return res.status(400).json({ error: saved.error });
     if (!saved.filename) return res.status(400).json({ error: 'invalid_image' });
 
-    db.prepare('UPDATE cards SET photo_path = ?, photo_by = ? WHERE id = ?').run(
+    await db.run('UPDATE cards SET photo_path = $1, photo_by = $2 WHERE id = $3', [
       saved.filename,
       req.user.id,
       found.card.id,
-    );
-    removeCardPhoto(found.card.photo_path);
+    ]);
+    await removeCardPhoto(db, found.card.photo_path);
     return res.json({ ok: true, photoUrl: `/uploads/${saved.filename}`, photoMine: true });
   });
 
-  router.delete('/cards/:id/photo', requireAuth, (req, res) => {
-    const found = photoCardFor(req);
+  router.delete('/cards/:id/photo', requireAuth, async (req, res) => {
+    const found = await photoCardFor(req);
     if (found.error) return res.status(found.status).json({ error: found.error });
     if (!found.card.photo_path) return res.json({ ok: true, photoUrl: null, photoMine: false });
 
-    db.prepare('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = ?').run(found.card.id);
-    removeCardPhoto(found.card.photo_path);
+    await db.run('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = $1', [found.card.id]);
+    await removeCardPhoto(db, found.card.photo_path);
     return res.json({ ok: true, photoUrl: null, photoMine: false });
   });
 
-  router.post('/reports', requireAuth, express.json({ limit: '5kb' }), (req, res) => {
+  router.post('/reports', requireAuth, express.json({ limit: '5kb' }), async (req, res) => {
     const cardId = Number(req.body?.cardId);
     const reason = String(req.body?.reason || '').trim();
     const details = cleanText(req.body?.details, 400);
 
-    if (!Number.isInteger(cardId) || cardId <= 0) {
+    if (!isId(cardId)) {
       return res.status(400).json({ error: 'invalid_card' });
     }
     if (!REPORT_REASONS.has(reason)) {
       return res.status(400).json({ error: 'invalid_reason' });
     }
 
-    const card = db
-      .prepare(
-        `SELECT c.id, c.sender_id, c.recipient_id, c.status, c.photo_path, r.salon_public AS recipient_public
-         FROM cards c
-         INNER JOIN users r ON r.id = c.recipient_id
-         WHERE c.id = ?`,
-      )
-      .get(cardId);
+    const card = await db.get(
+      `SELECT c.id, c.sender_id, c.recipient_id, c.status, c.photo_path, r.salon_public AS recipient_public
+       FROM cards c
+       INNER JOIN users r ON r.id = c.recipient_id
+       WHERE c.id = $1`,
+      [cardId],
+    );
     if (!card) return res.status(404).json({ error: 'not_found' });
     // Kart taraflarına her zaman görünür; başkası yalnızca sergide görebildiği kartı bildirebilir
     // (damgalanmış ve ALICININ duvarı açık). Görülemeyen kart, hiç olmayan kartla aynı yanıtı alır.
@@ -1308,21 +1331,22 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
     const inGallery = card.status === 'stamped' && card.recipient_public === 1;
     if (!isPartyOfCard && !inGallery) return res.status(404).json({ error: 'not_found' });
 
-    db.prepare(`
-      INSERT INTO card_reports (reporter_id, card_id, reason, details)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(reporter_id, card_id) DO UPDATE SET
-        reason = excluded.reason,
-        details = excluded.details
-    `).run(req.user.id, cardId, reason, details);
+    await db.run(
+      `INSERT INTO card_reports (reporter_id, card_id, reason, details)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (reporter_id, card_id) DO UPDATE SET
+         reason = EXCLUDED.reason,
+         details = EXCLUDED.details`,
+      [req.user.id, cardId, reason, details],
+    );
 
     // Kartın alıcısı veya göndericisi "adres yüzü görünüyor" bildirirse fotoğrafı anında gizle.
     const isParty = card.sender_id === req.user.id || card.recipient_id === req.user.id;
     let photoHidden = false;
     if (reason === 'address_visible' && isParty) {
-      db.prepare('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = ?').run(cardId);
-      // Dosya da silinir; yoksa adresi bilen herkes /uploads yolundan fotoğrafa ulaşmaya devam eder.
-      removeCardPhoto(card.photo_path);
+      await db.run('UPDATE cards SET photo_path = NULL, photo_by = NULL WHERE id = $1', [cardId]);
+      // Fotoğrafın kendisi de silinir; yoksa adresi bilen herkes /uploads yolundan fotoğrafa ulaşmaya devam eder.
+      await removeCardPhoto(db, card.photo_path);
       photoHidden = true;
     }
 
@@ -1332,14 +1356,14 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   /* -------------------- Pul Defteri -------------------- */
 
   // Sıradaki hedef ve üyenin henüz görmediği yeni pullar (kazanma anı için).
-  router.get('/stamps', requireAuth, (req, res) => {
-    reconcileExpired(db);
-    const data = buildAtlasData(db, req.user, { viewerId: req.user.id });
+  router.get('/stamps', requireAuth, async (req, res) => {
+    await reconcileExpired(db);
+    const data = await buildAtlasData(db, req.user, { viewerId: req.user.id });
     return res.json({ series: data.stampSeries, next: data.nextStamp, fresh: data.freshStamps });
   });
 
-  router.post('/stamps/seen', requireAuth, (req, res) => {
-    markStampsSeen(db, req.user.id);
+  router.post('/stamps/seen', requireAuth, async (req, res) => {
+    await markStampsSeen(db, req.user.id);
     return res.json({ ok: true });
   });
 
@@ -1353,19 +1377,19 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   };
   // Mektup işlemlerini çalıştırır, kural hatalarını { error } olarak döndürür,
   // başarıda güncel genel görünümü (ve üyeyi) yollar.
-  const penpalAction = (handler) => (req, res) => {
+  const penpalAction = (handler) => async (req, res) => {
     try {
-      handler(req);
+      await handler(req);
     } catch (err) {
       if (!isPenpalError(err)) throw err;
       return res.status(PENPAL_STATUS[err.code] || 400).json({ error: err.code });
     }
-    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    return res.json({ ok: true, user: serializeUser(db, fresh), ...penpalOverview(db, fresh) });
+    const fresh = await db.get('SELECT * FROM users WHERE id = $1', [req.user.id]);
+    return res.json({ ok: true, user: await serializeUser(db, fresh), ...(await penpalOverview(db, fresh)) });
   };
   const penpalJson = express.json({ limit: '8kb' });
 
-  router.get('/penpals', requireAuth, (req, res) => res.json(penpalOverview(db, req.user)));
+  router.get('/penpals', requireAuth, async (req, res) => res.json(await penpalOverview(db, req.user)));
 
   router.put(
     '/penpals/settings',
@@ -1415,21 +1439,23 @@ export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   /* -------------------- Geliştirme Yardımcısı: Örnek Gelen Kart -------------------- */
 
   if (process.env.NODE_ENV !== 'production') {
-    router.post('/dev/sample-incoming', requireAuth, (req, res) => {
-      const sender = db
-        .prepare('SELECT * FROM users WHERE id != ? AND is_demo = 1 ORDER BY RANDOM() LIMIT 1')
-        .get(req.user.id);
+    router.post('/dev/sample-incoming', requireAuth, async (req, res) => {
+      const sender = await db.get('SELECT * FROM users WHERE id != $1 AND is_demo = 1 ORDER BY RANDOM() LIMIT 1', [
+        req.user.id,
+      ]);
       if (!sender) return res.status(404).json({ error: 'no_demo_sender' });
 
       let code = generateIrisCode();
-      while (db.prepare('SELECT 1 FROM cards WHERE code = ?').get(code)) {
+      while (await db.get('SELECT 1 AS x FROM cards WHERE code = $1', [code])) {
         code = generateIrisCode();
       }
       const prompt = pickPrompt(crypto.randomInt(0, 100));
-      db.prepare(`
-        INSERT INTO cards (code, sender_id, recipient_id, status, prompt_tr, prompt_en, sent_at, posted_at)
-        VALUES (?, ?, ?, 'traveling', ?, ?, datetime('now', '-4 days'), datetime('now', '-4 days'))
-      `).run(code, sender.id, req.user.id, prompt.tr, prompt.en);
+      await db.run(
+        `INSERT INTO cards (code, sender_id, recipient_id, status, prompt_tr, prompt_en, sent_at, posted_at)
+         VALUES ($1, $2, $3, 'traveling', $4, $5,
+                 now() - make_interval(secs => 4 * 86400), now() - make_interval(secs => 4 * 86400))`,
+        [code, sender.id, req.user.id, prompt.tr, prompt.en],
+      );
 
       return res.status(201).json({
         code,
