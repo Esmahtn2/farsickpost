@@ -1496,12 +1496,26 @@
   z-index: 4;
   top: 50%;
   left: 8vw;
-  width: min(44rem, 84vw);
+  width: min(40rem, 84vw);
   transform: translateY(-50%);
   visibility: hidden;
   color: #fff6e2;
   font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
   pointer-events: none;
+}
+
+/* Yazının arkasında yalnızca yazının durduğu yeri koyulaştıran yumuşak gölge: arkadaki heykeller okumayı bozmasın. */
+.story__how::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -22% -30% -22% -40%;
+  background: radial-gradient(ellipse at 45% 50%, rgba(4, 5, 9, 0.78), rgba(4, 5, 9, 0.5) 45%, transparent 72%);
+  pointer-events: none;
+}
+
+.story__how--flat::before {
+  content: none;
 }
 
 .story__how ol {
@@ -1513,10 +1527,11 @@
 
 .story__how li {
   position: relative;
-  margin: 0 0 0.7em;
-  padding-left: 1.5em;
-  font-size: clamp(1.55rem, 2.7vw, 2.7rem);
-  line-height: 1.14;
+  margin: 0 0 0.5em;
+  padding-left: 1.4em;
+  font-size: clamp(1.4rem, 2.3vw, 2.3rem);
+  line-height: 1.2;
+  color: rgba(255, 246, 226, 0.9);
   letter-spacing: -0.01em;
   counter-increment: adim;
   text-wrap: balance;
@@ -1571,4 +1586,22 @@
     width: 82vw;
   }
 
+}
+
+/* Geniş ekranda açıklama ekranları: yazı köşede küçük kalmasın, ekranın sol yarısını doldursun. */
+@media (min-width: 768px) {
+  .story__how {
+    left: 9vw;
+    width: min(56rem, 46vw);
+  }
+
+  .story__how-title {
+    font-size: clamp(3rem, 6.2vw, 6.6rem);
+  }
+
+  .story__how li,
+  .story__how--letters li {
+    font-size: clamp(1.6rem, 2.5vw, 2.7rem);
+    text-wrap: pretty;
+  }
 }

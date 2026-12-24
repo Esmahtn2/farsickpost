@@ -7,10 +7,14 @@ export const EXPIRY_DAYS = 60;
 export const INACTIVE_DAYS = 90;
 // Süresi dolan kart, yola çıkışından en çok bu kadar gün sonra damgalanabilir.
 export const LATE_STAMP_DAYS = 365;
-const SLOT_MILESTONES = [3, 10, 25, 50, 100]; // başlangıç 3 slot, her eşikte +1 (en çok 8)
+const SLOT_MILESTONES = [3, 10, 25, 50, 100]; // ilk damgadan sonra 3 slot, her eşikte +1 (en çok 8)
+// Yeni üye: gönderdiği hiçbir kart henüz damgalanmadıysa aynı anda yalnızca 1 kart yolda olabilir.
+// Böylece yeni açılmış bir hesap tek seferde birden çok ev adresi göremez.
+const NEW_MEMBER_SLOTS = 1;
 
 /** Tamamlanan (damgalanan) kart sayısına göre eşzamanlı yolda kart hakkı. */
 export function slotLimitFor(stampedSentCount) {
+  if (!(stampedSentCount > 0)) return NEW_MEMBER_SLOTS;
   let slots = 3;
   for (const milestone of SLOT_MILESTONES) {
     if (stampedSentCount >= milestone) slots += 1;

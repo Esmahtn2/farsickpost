@@ -35,7 +35,8 @@ app.get('/api/health', (req, res) => {
   res.json({ ok: true, formConfigured: Boolean(process.env.DATABASE_URL) });
 });
 
-app.use('/api', createAppRouter());
+// Kayıt davetle: davetler bekleme listesinin veritabanında (PostgreSQL) durur.
+app.use('/api', createAppRouter({ getWaitlistDb: getDb }));
 
 // Yüklenen kartpostal ön yüz fotoğrafları (EXIF temizlenmiş)
 app.use(

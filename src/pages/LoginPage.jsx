@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
 import '../styles/login.css';
 
 export default function LoginPage({ lang, onAuthSuccess }) {
   const t = appCopy[lang].login;
+  // '/login?davet=<bağlantıdaki anahtar>': bekleme listesinden onaylanan kişinin davetiyle kayıt.
+  const [invite] = useState(() => new URLSearchParams(window.location.search).get('davet') || '');
+  const [inviteEmail, setInviteEmail] = useState(''); // davet geçerliyse e-posta kilitlenir
   // '/login?kayit=1' doğrudan kayıt tarafını açar (hikâyedeki yönlendirme bunu kullanır).
   const [mode, setMode] = useState(() =>
-    new URLSearchParams(window.location.search).has('kayit') ? 'register' : 'login',
+    invite || new URLSearchParams(window.location.search).has('kayit') ? 'register' : 'login',
   ); // 'login' | 'register'
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -16,6 +19,26 @@ export default function LoginPage({ lang, onAuthSuccess }) {
   const [error, setError] = useState('');
 
   const isRegister = mode === 'register';
+  const emailLocked = isRegister && Boolean(inviteEmail);
+
+  // Davetin kime ait olduğunu sor: e-postayı önceden yaz, geçersizse hemen söyle.
+  useEffect(() => {
+    if (!invite) return undefined;
+    let alive = true;
+    apiRequest(`/api/auth/invite?token=${encodeURIComponent(invite)}`).then((res) => {
+      if (!alive) return;
+      if (res.ok && res.data.email) {
+        setInviteEmail(res.data.email);
+        setEmail(res.data.email);
+      } else if (res.status === 404) {
+        setError(t.errors.invite_invalid);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // Yalnızca sayfa açılırken bir kez sorulur.
+  }, [invite]);
 
   const switchMode = (next) => {
     setMode(next);
@@ -45,7 +68,7 @@ export default function LoginPage({ lang, onAuthSuccess }) {
 
     const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
     const body = isRegister
-      ? { email: cleanEmail, password, displayName: displayName.trim() }
+      ? { email: cleanEmail, password, displayName: displayName.trim(), ...(invite ? { invite } : {}) }
       : { email: cleanEmail, password };
 
     const res = await apiRequest(endpoint, { method: 'POST', body });
@@ -116,8 +139,15 @@ export default function LoginPage({ lang, onAuthSuccess }) {
               placeholder={t.emailPlaceholder}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              readOnly={emailLocked}
+              aria-describedby={emailLocked ? 'iris-auth-email-hint' : undefined}
               required
             />
+            {emailLocked && (
+              <p className="iris-hint" id="iris-auth-email-hint">
+                {t.inviteEmailHint}
+              </p>
+            )}
           </div>
 
           <div className="iris-field">
@@ -133,7 +163,11 @@ export default function LoginPage({ lang, onAuthSuccess }) {
             {isRegister && <p className="iris-hint">{t.passwordHint}</p>}
           </div>
 
-          {error && <p className="iris-error">{error}</p>}
+          {error && (
+            <p className="iris-error" role="alert">
+              {error}
+            </p>
+          )}
 
           <div>
             <button className="iris-btn" type="submit" disabled={submitting}>

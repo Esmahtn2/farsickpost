@@ -1045,6 +1045,7 @@ function StoryPinned({ verses, ui, lang }) {
 {ui.how && (
           <>
             <div className="story__how">
+              <p className="story__how-title">{ui.howTitle}</p>
               <ol>
                 {ui.how.map((step) => (
                   <li key={step}>{step}</li>
@@ -1103,6 +1104,7 @@ function StoryFlat({ verses, ui, lang }) {
 {ui.how && (
           <>
             <div className="story__how story__how--flat">
+              <p className="story__how-title">{ui.howTitle}</p>
               <ol>
                 {ui.how.map((step) => (
                   <li key={step}>{step}</li>

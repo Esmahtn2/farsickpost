@@ -42,7 +42,8 @@ export function hashPassword(password) {
 export function verifyPassword(password, stored) {
   if (!stored || !stored.startsWith('scrypt:')) return false;
   const [, salt, hex] = stored.split(':');
-  if (!salt || !hex) return false;
+  // Bozuk ya da kısalmış kayıt (onaltılık değil, 64 bayt değil) hiçbir şifreyi kabul etmez.
+  if (!salt || !/^[0-9a-f]{128}$/.test(hex)) return false;
   const expected = Buffer.from(hex, 'hex');
   const actual = crypto.scryptSync(String(password), salt, expected.length);
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);

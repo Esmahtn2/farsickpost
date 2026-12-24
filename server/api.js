@@ -25,6 +25,7 @@ import { isMailConfigured, sendStampedEmail } from './mailer.js';
 import { stripImageMetadata } from './imageClean.js';
 import { pickPrompt } from './prompts.js';
 import { distanceKm, resolveCityCoords } from './atlas.js';
+import { checkInvite, consumeInvite } from './waitlist.js';
 import { buildStampBook, continentOf, longestMonthStreak, markStampsSeen, syncEarnedStamps } from './stamps.js';
 import {
   acceptPenpalRequest,
@@ -46,7 +47,7 @@ function optionalAsset(filename) {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const CONTROL_RE = /[\u0000-\u001f\u007f]/;
+const CONTROL_RE = /[\u0000-\u001f\u007f]/g;
 const SESSION_COOKIE = 'iris_session';
 const SESSION_DAYS = 30;
 const MAX_IMAGE_BYTES = 1_200_000;
@@ -375,7 +376,8 @@ function daysBetween(isoA, isoB = new Date().toISOString()) {
   return Math.max(0, Math.floor((b - a) / 86_400_000));
 }
 
-export function createAppRouter() {
+/** getWaitlistDb: bekleme listesinin PostgreSQL havuzunu döndüren işlev (davet doğrulaması için); yoksa null. */
+export function createAppRouter({ getWaitlistDb = () => null } = {}) {
   const router = express.Router();
   const db = getDb();
 
@@ -459,11 +461,39 @@ export function createAppRouter() {
 
   /* -------------------- Kimlik Doğrulama (E-posta + Şifre) -------------------- */
 
-  router.post('/auth/register', express.json({ limit: '5kb' }), (req, res) => {
+  // Davet bağlantısındaki e-postayı kayıt formuna önceden yazmak için. Yalnızca geçersiz denemeler sayılır.
+  router.get('/auth/invite', async (req, res) => {
+    const key = `invite:${req.ip}`;
+    if (isOver(key, REGISTER_WINDOW, LIMIT)) {
+      return res.status(429).json({ error: 'rate_limited' });
+    }
+    let invite = null;
+    try {
+      const pool = await getWaitlistDb();
+      if (pool) invite = await checkInvite(pool, typeof req.query.token === 'string' ? req.query.token : '');
+    } catch (err) {
+      console.error('[auth] davet okunamadı:', err.code || err.name);
+      return res.status(503).json({ error: 'generic' });
+    }
+    if (!invite) {
+      addHit(key, REGISTER_WINDOW);
+      return res.status(404).json({ error: 'invite_invalid' });
+    }
+    return res.json({ ok: true, email: invite.email });
+  });
+
+  // Yayında kayıt yalnızca davetle: bekleme listesinde onaylanan kişiye panelden üretilen bağlantı gerekir.
+  // Yerel geliştirmede davet gönderilmezse kayıt açık kalır; gönderilirse yine doğrulanır.
+  router.post('/auth/register', express.json({ limit: '5kb' }), async (req, res) => {
     if (isOver(`reg:${req.ip}`, REGISTER_WINDOW, LIMIT)) {
       return res.status(429).json({ error: 'rate_limited' });
     }
     addHit(`reg:${req.ip}`, REGISTER_WINDOW);
+
+    const inviteToken = typeof req.body?.invite === 'string' ? req.body.invite.trim() : '';
+    if (!inviteToken && process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ error: 'invite_required' });
+    }
 
     const email = String(req.body?.email || '')
       .trim()
@@ -481,17 +511,51 @@ export function createAppRouter() {
       return res.status(400).json({ error: 'displayName' });
     }
 
+    let pool = null;
+    if (inviteToken) {
+      try {
+        pool = await getWaitlistDb();
+        // Davet yalnızca gönderildiği e-posta adresiyle kullanılabilir.
+        const invite = pool ? await checkInvite(pool, inviteToken) : null;
+        if (!invite || invite.email.toLowerCase() !== email) {
+          return res.status(403).json({ error: 'invite_invalid' });
+        }
+      } catch (err) {
+        console.error('[auth] davet doğrulanamadı:', err.code || err.name);
+        return res.status(503).json({ error: 'generic' });
+      }
+    }
+
     const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (existing) {
       return res.status(409).json({ error: 'email_taken' });
     }
 
-    const handle = makeHandle(db, email);
-    const passwordHash = hashPassword(password);
-    const inserted = db
-      .prepare('INSERT INTO users (email, password_hash, handle, display_name) VALUES (?, ?, ?, ?)')
-      .run(email, passwordHash, handle, displayName);
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(inserted.lastInsertRowid);
+    if (inviteToken) {
+      // Davet, hesap açılmadan önce tek sorguda tüketilir: aynı bağlantıyla ikinci hesap açılamaz.
+      try {
+        if (!(await consumeInvite(pool, inviteToken))) {
+          return res.status(403).json({ error: 'invite_invalid' });
+        }
+      } catch (err) {
+        console.error('[auth] davet tüketilemedi:', err.code || err.name);
+        return res.status(503).json({ error: 'generic' });
+      }
+    }
+
+    let user;
+    try {
+      const handle = makeHandle(db, email);
+      const passwordHash = hashPassword(password);
+      const inserted = db
+        .prepare('INSERT INTO users (email, password_hash, handle, display_name) VALUES (?, ?, ?, ?)')
+        .run(email, passwordHash, handle, displayName);
+      user = db.prepare('SELECT * FROM users WHERE id = ?').get(inserted.lastInsertRowid);
+    } catch (err) {
+      // Davet tüketildi ama hesap açılamadı: panelden yeni bağlantı üretilmesi gerekir.
+      if (inviteToken) console.error('[auth] davet tüketildi ama hesap açılamadı:', err.code || err.name);
+      throw err;
+    }
 
     createSession(res, user.id);
     return res.status(201).json({ ok: true, user: serializeUser(db, user) });

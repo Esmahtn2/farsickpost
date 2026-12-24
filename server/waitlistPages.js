@@ -30,6 +30,9 @@ const STYLE = `
   .bos { padding: 40px 0; color: var(--soluk); border-top: 1px solid var(--cizgi); }
   .giris { max-width: 340px; margin: 18vh auto 0; display: grid; gap: 16px; }
   .giris button { justify-content: center; } .hata { color: var(--red); margin: 0; }
+  .davet { max-width: 720px; display: grid; gap: 16px; }
+  .davet p { margin: 0; color: var(--soluk); } .davet p b { color: var(--yazi); overflow-wrap: anywhere; }
+  .davet textarea { font: 15px/1.5 ui-monospace, Consolas, monospace; color: var(--yazi); background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: 6px; padding: 12px; width: 100%; resize: none; overflow-wrap: anywhere; word-break: break-all; }
   @media (max-width: 640px) { .kayit { grid-template-columns: 1fr; } }
 `;
 
@@ -42,6 +45,23 @@ export function loginPage({ home, message = '' }) {
     <button class="ana">Gir</button></form>`);
 }
 
+// Davet e-postasının hazır metni (kişinin bekleme listesine yazıldığı dilde)
+const MAIL = {
+  tr: { subject: 'Sent by Iris davetin hazır', body: (link) => `Merhaba,\n\nSıran geldi. Aşağıdaki bağlantıyla hesabını oluşturabilirsin. Bağlantı yalnızca sana ait ve bir kez kullanılabilir:\n\n${link}\n\nSent by Iris` },
+  en: { subject: 'Your Sent by Iris invitation', body: (link) => `Hello,\n\nIt's your turn. You can create your account with the link below. It is yours alone and works once:\n\n${link}\n\nSent by Iris` },
+};
+
+/** Davet bağlantısı yalnızca bu sayfada, bir kez gösterilir. */
+export function invitePage({ back, email, lang, link }) {
+  const mail = MAIL[lang === 'tr' ? 'tr' : 'en'];
+  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body(link))}`;
+  return page('Davet bağlantısı', `<section class="davet"><h1>Davet bağlantısı</h1>
+    <p><b>${esc(email)}</b> onaylı. Bu bağlantıyı kopyalayıp ona e-postayla gönder; yalnızca bu adresle ve bir kez kayıt olunabilir.</p>
+    <label>Bağlantı<textarea rows="3" readonly autofocus>${esc(link)}</textarea></label>
+    <p class="hata" role="alert">Bağlantı yalnızca şimdi görünür, bu sayfadan çıkınca bir daha gösterilemez. Kaybedersen listeden “Yeni davet bağlantısı” ile yenisini üretirsin; eskisi o an geçersiz olur.</p>
+    <div class="islem"><a class="dugme ana" href="${esc(mailto)}">E-posta taslağı aç</a><a class="dugme" href="${esc(back)}">Listeye dön</a></div></section>`);
+}
+
 export function listPage({ home, totals, cities, rows, count, page: current, pageSize, status, city }) {
   const query = (extra = {}) => {
     const q = new URLSearchParams();
@@ -52,9 +72,11 @@ export function listPage({ home, totals, cities, rows, count, page: current, pag
   };
   const keep = `<input type="hidden" name="durum" value="${esc(status)}"><input type="hidden" name="sehir" value="${esc(city)}"><input type="hidden" name="sayfa" value="${current}">`;
   const button = (id, action, label) => `<form method="post" action="${esc(home)}/kayit/${esc(id)}">${keep}<input type="hidden" name="islem" value="${action}"><button>${label}</button></form>`;
+  // Onaylı kaydın davet durumu: kayıt oldu / davet üretildi
+  const invite = (r) => (r.status !== 'approved' ? '' : r.registered_at ? `, kayıt oldu ${esc(DATE.format(new Date(r.registered_at)))}` : r.invited_at ? `, davet üretildi ${esc(DATE.format(new Date(r.invited_at)))}` : ', davet yok');
   const item = (r) => `<article class="kayit"><div><strong>${esc(r.email)}</strong>
-      <p><span class="${esc(r.status)}">${LABELS[r.status]}</span>, ${esc(r.city)}, ${r.lang === 'tr' ? 'Türkçe' : 'İngilizce'}, ${esc(DATE.format(new Date(r.consent_at)))}</p></div>
-      <div class="islem">${r.status !== 'approved' ? button(r.id, 'approved', 'Onayla') : ''}${r.status !== 'rejected' ? button(r.id, 'rejected', 'Reddet') : ''}${r.status !== 'pending' ? button(r.id, 'pending', 'Beklemeye al') : ''}
+      <p><span class="${esc(r.status)}">${LABELS[r.status]}</span>, ${esc(r.city)}, ${r.lang === 'tr' ? 'Türkçe' : 'İngilizce'}, ${esc(DATE.format(new Date(r.consent_at)))}${invite(r)}</p></div>
+      <div class="islem">${r.status !== 'approved' ? button(r.id, 'approved', 'Onayla') : ''}${r.status === 'approved' && !r.registered_at ? button(r.id, 'davet', 'Yeni davet bağlantısı') : ''}${r.status !== 'rejected' ? button(r.id, 'rejected', 'Reddet') : ''}${r.status !== 'pending' ? button(r.id, 'pending', 'Beklemeye al') : ''}
       <details><summary class="dugme">Sil</summary>${button(r.id, 'sil', 'Evet, kalıcı sil')}</details></div></article>`;
   const pages = Math.max(1, Math.ceil(count / pageSize));
   return page('Bekleme listesi', `<header><h1>Bekleme listesi</h1><form method="post" action="${esc(home)}/cikis"><button>Çıkış</button></form></header>

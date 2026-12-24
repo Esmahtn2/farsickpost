@@ -52,6 +52,7 @@ export const ui = {
     heroSub: 'Iris kartını bir yabancıya taşır, sana da birininkini getirir.',
     heroCta: 'Bekleme listesine katıl',
     how: ['Bir kartı elinle yaz, Iris’in verdiği adrese postala.', 'Kart ulaşınca karşıdaki kişi onu kaydeder.', 'Sonra başka birinin kartı senin posta kutun için yola çıkar.'],
+    howTitle: 'Bir karta bir kart.',
     letters: {
       title: 'Ya da bir mektup arkadaşı bul.',
       lines: ['Iris her hafta senin dilinde yazan birkaç kişi önerir.', 'Tek bir kısa not gönderirsin. Kabul ederse adresleriniz birbirinize açılır.', 'Gerisi yalnızca kâğıt. Sohbet yok, akış yok, yetişmen gereken bir şey yok.'],
@@ -77,6 +78,7 @@ export const ui = {
     heroSub: 'Iris carries your card to a stranger and brings you one in return.',
     heroCta: 'Join the waitlist',
     how: ['Write a postcard by hand and post it to the address Iris gives you.', 'When it arrives, the stranger on the other side registers it.', 'Then a card from someone else sets out for your letterbox.'],
+    howTitle: 'A card for a card.',
     letters: {
       title: 'Or find a pen pal.',
       lines: ['Each week Iris suggests a few people who write in your language.', 'You send one short note. If they say yes, you see each other’s address.', 'From there it is only paper. No chat, no feed, nothing to keep up with.'],

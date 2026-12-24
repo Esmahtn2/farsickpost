@@ -49,10 +49,10 @@ export const FILMS = {
   // açılış 0-28, Iris 29-83, yolcu 84-127, yazıcı 128-193, at 194-282 (seq/world7.json). Klip listesi değişirse kareler yeniden çıkarılmalı.
   // joins: yalnızca pelerin -> Iris (29). Mermer klipler zincirleme olduğu için birleşimleri sürekli; orada bekleme ya da yakınlaşma yok.
   // desk: bilgisayar kareleri (1600x900, saniyede 20; aynı zaman çizgisi, seq/world8.json). join: pelerin -> Iris kesmesinin ilk karesi.
-  // world10m = world9m + dikey at klibi (kare 212–282). world9m = world7m + Iris ve yazıcı geniş planlarında geri çekilmiş kadraj (araclar/betikler/12-24-2026-world9m-kirp.cjs).
+  // world11m = world9m + dikey at klibi (kare 212–267), sonu eski "tam arkadan" karelere eriyerek bağlanır (268–277). world9m = world7m + Iris ve yazıcı geniş planlarında geri çekilmiş kadraj (araclar/betikler/12-24-2026-world9m-kirp.cjs).
   // phone: telefon için DİKEY kareler (660x1080, 1080p kaynaktan kırpıldı; aynı 283 kare). Odak (MOBILE_FOCUS.world) kareye gömülü:
   // telefon dar bir şeridi 3,5 kat büyütmek yerine kareyi neredeyse bire bir gösterir. MOBILE_FOCUS.world değişirse kareler yeniden kırpılmalı.
-  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world10m`, w: 660, h: 1080, count: 283, join: 29 }, desk: { base: `${A}/seq/world8`, w: 1600, h: 900, count: 513, join: 51 }, count: 283, joins: [29], w: 1280, h: 720 },
+  world: { base: `${A}/seq/world7`, small: `${A}/seq/world7`, phone: { base: `${A}/seq/world11m`, w: 660, h: 1080, count: 283, join: 29 }, desk: { base: `${A}/seq/world8`, w: 1600, h: 900, count: 513, join: 51 }, count: 283, joins: [29], w: 1280, h: 720 },
   // Soğuk "Bugün" sahnesinden pelerin savrulur, perde açılır, sıcak pencere görünür.
   perde: { base: `${A}/seq/perde`, small: `${A}/seq/perde-s`, count: 64, w: 1280, h: 720 },
   eller: { base: `${A}/seq/eller-4k`, small: `${A}/seq/eller-s`, count: 72, w: 1280, h: 720 },

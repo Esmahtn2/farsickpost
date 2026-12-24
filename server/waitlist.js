@@ -6,11 +6,12 @@
  *   DATABASE_URL    PostgreSQL bağlantısı
  *   ADMIN_PATH      panelin gizli adres parçası (en az 12 karakter): /k/<ADMIN_PATH>
  *   ADMIN_PASSWORD  panel şifresi (en az 12 karakter)
+ *   APP_ORIGIN      (isteğe bağlı) davet bağlantılarının başı, ör. https://ornek.com; yoksa panelin açıldığı adres
  * ADMIN_* eksik ya da kısaysa panel yok sayılır (404).
  */
 import crypto from 'node:crypto';
 import express from 'express';
-import { loginPage, listPage } from './waitlistPages.js';
+import { invitePage, loginPage, listPage } from './waitlistPages.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
@@ -33,6 +34,10 @@ const SCHEMA = `
     at TIMESTAMPTZ NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS waitlist_hits_key ON waitlist_hits (key, at);
+  ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS invite_hash TEXT;
+  ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS invited_at TIMESTAMPTZ;
+  ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS registered_at TIMESTAMPTZ;
+  CREATE INDEX IF NOT EXISTS waitlist_invite_hash ON waitlist (invite_hash);
 `;
 
 const hmac = (secret, text) => crypto.createHmac('sha256', secret).update(text).digest('hex');
@@ -42,6 +47,47 @@ const same = (a, b) => {
   return crypto.timingSafeEqual(x, y);
 };
 
+// Tablolar bağlantı başına bir kez kurulur; panel de davet yardımcıları da aynı kurulumu paylaşır.
+const schemas = new WeakMap();
+async function ensureSchema(d) {
+  if (!schemas.has(d)) {
+    const setup = (async () => {
+      for (const part of SCHEMA.split(';')) if (part.trim()) await d.query(part);
+    })();
+    schemas.set(d, setup);
+    setup.catch(() => schemas.delete(d));
+  }
+  await schemas.get(d);
+  return d;
+}
+
+/* ---------- Davet bağlantıları ----------
+ * Onaylanan kişiye tek kullanımlık bir bağlantı verilir. Veritabanında yalnızca SHA-256 özeti durur;
+ * bağlantının kendisi panelde bir kez gösterilir ve e-postayla elden gönderilir.
+ * Bağlantı kişiye kendi yazdığı adresten ulaştığı için geçerli davet e-posta doğrulaması da sayılır. */
+const INVITE_RE = /^[A-Za-z0-9_-]{43}$/;
+const inviteHash = (token) => crypto.createHash('sha256').update(token).digest('hex');
+const newInvite = () => {
+  const token = crypto.randomBytes(32).toString('base64url');
+  return { token, hash: inviteHash(token) };
+};
+
+/** Geçerli (onaylı, özeti tutan, henüz kullanılmamış) davet için { email, lang }; değilse null. */
+export async function checkInvite(pool, token) {
+  if (typeof token !== 'string' || !INVITE_RE.test(token)) return null;
+  const d = await ensureSchema(pool);
+  const { rows } = await d.query("SELECT email, lang FROM waitlist WHERE invite_hash = $1 AND status = 'approved' AND registered_at IS NULL", [inviteHash(token)]);
+  return rows[0] ? { email: rows[0].email, lang: rows[0].lang } : null;
+}
+
+/** Daveti kullanılmış işaretler. Tek sorguda yapılır: aynı bağlantı iki kez kullanılamaz. Kullanıldıysa { email, lang }, değilse null. */
+export async function consumeInvite(pool, token) {
+  if (typeof token !== 'string' || !INVITE_RE.test(token)) return null;
+  const d = await ensureSchema(pool);
+  const { rows } = await d.query("UPDATE waitlist SET registered_at = now() WHERE invite_hash = $1 AND status = 'approved' AND registered_at IS NULL RETURNING email, lang", [inviteHash(token)]);
+  return rows[0] ? { email: rows[0].email, lang: rows[0].lang } : null;
+}
+
 /** getDb: { query(sql, params) } döndüren (gerekirse async) işlev; veritabanı yoksa null. */
 export function createWaitlistRouter({ getDb, env = process.env }) {
   const router = express.Router();
@@ -49,20 +95,9 @@ export function createWaitlistRouter({ getDb, env = process.env }) {
   const adminPassword = () => env.ADMIN_PASSWORD || '';
   const adminReady = () => adminPath().length >= 12 && adminPassword().length >= 12;
 
-  let schema = null;
   const db = async () => {
     const d = await getDb();
-    if (!d) return null;
-    if (!schema) {
-      schema = (async () => {
-        for (const part of SCHEMA.split(';')) if (part.trim()) await d.query(part);
-      })();
-      schema.catch(() => {
-        schema = null;
-      });
-    }
-    await schema;
-    return d;
+    return d ? ensureSchema(d) : null;
   };
 
   // Hız sınırı: IP'nin kendisi değil, geri çevrilemeyen özeti tutulur ve 1 gün içinde silinir.
@@ -138,6 +173,19 @@ export function createWaitlistRouter({ getDb, env = process.env }) {
   });
   panel.use(express.urlencoded({ extended: false, limit: '5kb' }));
   const home = () => `/k/${encodeURIComponent(adminPath())}`;
+  // Davet bağlantısının başı: isteğin geldiği adres (POST'ta Origin zaten doğrulanmış olur).
+  // Uygulama panelden başka bir adreste yayınlanıyorsa APP_ORIGIN ile değiştirilebilir.
+  const inviteOrigin = (req) => {
+    for (const candidate of [env.APP_ORIGIN, req.headers.origin]) {
+      try {
+        const url = new URL(String(candidate || '').trim());
+        if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin;
+      } catch {
+        /* sıradakini dene */
+      }
+    }
+    return `${req.protocol}://${req.headers.host}`;
+  };
   const guard = (fn) => async (req, res) => {
     try {
       const d = await db();
@@ -190,7 +238,7 @@ export function createWaitlistRouter({ getDb, env = process.env }) {
         count(*) FILTER (WHERE (consent_at AT TIME ZONE 'Europe/Istanbul')::date = (now() AT TIME ZONE 'Europe/Istanbul')::date) AS today FROM waitlist`),
       await d.query('SELECT min(city) AS city, count(*) AS n FROM waitlist GROUP BY lower(city) ORDER BY n DESC, 1 LIMIT 200'),
       await d.query(`SELECT count(*) AS n FROM waitlist ${f.sql}`, f.params),
-      await d.query(`SELECT id, email, city, lang, status, consent_at FROM waitlist ${f.sql} ORDER BY id DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, f.params),
+      await d.query(`SELECT id, email, city, lang, status, consent_at, invited_at, registered_at FROM waitlist ${f.sql} ORDER BY id DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, f.params),
     ];
     res.send(listPage({ home: home(), totals: totals.rows[0], cities: cities.rows, rows: rows.rows, count: Number(count.rows[0].n), page, pageSize: PAGE_SIZE, status: f.status, city: f.city }));
   }));
@@ -198,13 +246,25 @@ export function createWaitlistRouter({ getDb, env = process.env }) {
   panel.post('/kayit/:id', guard(async (req, res, d) => {
     if (!/^\d{1,18}$/.test(req.params.id)) return notFound(res);
     const action = req.body?.islem;
-    if (action === 'sil') await d.query('DELETE FROM waitlist WHERE id = $1', [req.params.id]);
-    else if (STATUSES.includes(action)) {
-      await d.query("UPDATE waitlist SET status = $1, decided_at = CASE WHEN $1 = 'pending' THEN NULL ELSE now() END WHERE id = $2", [action, req.params.id]);
-    }
     const back = new URLSearchParams();
     for (const name of ['durum', 'sehir', 'sayfa']) if (req.body?.[name]) back.set(name, String(req.body[name]).slice(0, 100));
-    return res.redirect(303, `${home()}${back.size ? `?${back}` : ''}`);
+    const backUrl = `${home()}${back.size ? `?${back}` : ''}`;
+    let invited = null;
+    const invite = newInvite();
+    if (action === 'sil') await d.query('DELETE FROM waitlist WHERE id = $1', [req.params.id]);
+    else if (action === 'approved') {
+      // Onay: yeni davet üretilir. Zaten onaylı kayıtta bağlantı değişmez (yenilemek için 'davet').
+      invited = (await d.query("UPDATE waitlist SET status = 'approved', decided_at = now(), invite_hash = $1, invited_at = now(), registered_at = NULL WHERE id = $2 AND status <> 'approved' RETURNING email, lang", [invite.hash, req.params.id])).rows[0];
+    } else if (action === 'davet') {
+      // Bağlantıyı yenile: eski bağlantı artık çalışmaz. Kayıt olmuş kişiye yeni bağlantı üretilmez.
+      invited = (await d.query("UPDATE waitlist SET invite_hash = $1, invited_at = now() WHERE id = $2 AND status = 'approved' AND registered_at IS NULL RETURNING email, lang", [invite.hash, req.params.id])).rows[0];
+    } else if (STATUSES.includes(action)) {
+      // Ret ya da beklemeye alma daveti geçersiz kılar
+      await d.query("UPDATE waitlist SET status = $1, decided_at = CASE WHEN $1 = 'pending' THEN NULL ELSE now() END, invite_hash = NULL, invited_at = NULL WHERE id = $2", [action, req.params.id]);
+    }
+    if (!invited) return res.redirect(303, backUrl);
+    // Bağlantı yalnızca bu sayfada, bir kez görünür; sayfa saklanmaz (no-store) ve bağlantı veritabanında durmaz.
+    return res.send(invitePage({ back: backUrl, email: invited.email, lang: invited.lang, link: `${inviteOrigin(req)}/login?davet=${invite.token}` }));
   }));
 
   panel.get('/liste.csv', guard(async (req, res, d) => {
