@@ -7,6 +7,7 @@ export const postcard = {
     cityAfter: 'şehrinden yazıyorum.',
     email: 'E-posta adresin',
     city: 'Şehrin',
+    country: 'Ülken',
     consentBefore: '',
     consentLink: 'Aydınlatma metnini',
     consentAfter: ' okudum, bekleme listesi için iletişime geçilmesine izin veriyorum.',
@@ -20,6 +21,7 @@ export const postcard = {
     errors: {
       email: 'Bu adres eksik görünüyor. ad@ornek.com biçiminde yaz.',
       city: 'Şehrini yaz, en az iki harf.',
+      country: 'Ülkeni seç.',
       consent: 'Mühürlemeden önce onay kutusunu işaretle.',
       rateLimited: 'Çok fazla deneme oldu. Bir dakika bekleyip yeniden mühürle.',
       send: 'Mektup gönderilemedi. Bağlantını kontrol edip yeniden mühürle.',
@@ -32,6 +34,7 @@ export const postcard = {
     cityAfter: '.',
     email: 'Your email address',
     city: 'Your city',
+    country: 'Your country',
     consentBefore: 'I have read the ',
     consentLink: 'privacy notice',
     consentAfter: ' and agree to be contacted about the waitlist.',
@@ -45,6 +48,7 @@ export const postcard = {
     errors: {
       email: 'This address looks incomplete. Write it like name@example.com.',
       city: 'Enter your city, at least two letters.',
+      country: 'Choose your country.',
       consent: 'Tick the box before you seal it.',
       rateLimited: 'Too many attempts. Wait a minute, then seal it again.',
       send: 'The letter could not be sent. Check your connection and seal it again.',

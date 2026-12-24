@@ -234,7 +234,7 @@ export default function App() {
     content = <p className="iris-lead">…</p>;
   } else if (!auth.user || isResetLink) {
     content = (
-      <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} onSignedOut={onSignedOut} suspended={Boolean(auth.suspended)} />
+      <LoginPage lang={lang} onAuthSuccess={onAuthSuccess} onSignedOut={onSignedOut} suspended={Boolean(auth.suspended)} devMode={Boolean(auth.devMode)} />
     );
   } else if (path === '/gallery') {
     // Sergi yalnızca giriş yapmış üyelere açık (sunucu da /api/gallery için giriş ister).

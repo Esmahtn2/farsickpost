@@ -39,6 +39,7 @@ const SCHEMA = `
   ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS invite_hash TEXT;
   ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS invited_at TIMESTAMPTZ;
   ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS registered_at TIMESTAMPTZ;
+  ALTER TABLE waitlist ADD COLUMN IF NOT EXISTS country TEXT NOT NULL DEFAULT '';
   CREATE INDEX IF NOT EXISTS waitlist_invite_hash ON waitlist (invite_hash);
 `;
 
@@ -125,6 +126,8 @@ export function createWaitlistRouter({ getDb, env = process.env, sendInvite = se
     const body = req.body ?? {};
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const city = typeof body.city === 'string' ? body.city.trim() : '';
+    // Ülke: iki harfli kod (TR, DE ...). Eski sayfadan gelen kayıtlarda yoktur; geçersizse boş yazılır.
+    const country = typeof body.country === 'string' && /^[A-Za-z]{2}$/.test(body.country.trim()) ? body.country.trim().toUpperCase() : '';
     if (body.website) return res.json({ ok: true }); // bot tuzağı
     if (email.length > 254 || !EMAIL_RE.test(email) || CONTROL_CHAR_RE.test(email)) return res.status(400).json({ error: 'email' });
     if (city.length < 2 || city.length > 100 || CONTROL_CHAR_RE.test(city)) return res.status(400).json({ error: 'city' });
@@ -136,7 +139,7 @@ export function createWaitlistRouter({ getDb, env = process.env, sendInvite = se
       if ((await hitCount(d, key, 10)) >= 8) return res.status(429).json({ error: 'rate_limited' });
       await addHit(d, key);
       // Aynı adres ikinci kez yazılmaz; kayıtlı olduğu da dışarıya söylenmez.
-      await d.query('INSERT INTO waitlist (email, city, lang) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING', [email, city, body.lang === 'tr' ? 'tr' : 'en']);
+      await d.query('INSERT INTO waitlist (email, city, lang, country) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING', [email, city, body.lang === 'tr' ? 'tr' : 'en', country]);
       return res.json({ ok: true });
     } catch (err) {
       console.error('[waitlist] kayıt alınamadı:', err.code || err.name);
@@ -249,7 +252,7 @@ export function createWaitlistRouter({ getDb, env = process.env, sendInvite = se
         count(*) FILTER (WHERE (consent_at AT TIME ZONE 'Europe/Istanbul')::date = (now() AT TIME ZONE 'Europe/Istanbul')::date) AS today FROM waitlist`),
       await d.query('SELECT min(city) AS city, count(*) AS n FROM waitlist GROUP BY lower(city) ORDER BY n DESC, 1 LIMIT 200'),
       await d.query(`SELECT count(*) AS n FROM waitlist ${f.sql}`, f.params),
-      await d.query(`SELECT id, email, city, lang, status, consent_at, invited_at, registered_at FROM waitlist ${f.sql} ORDER BY id DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, f.params),
+      await d.query(`SELECT id, email, city, country, lang, status, consent_at, invited_at, registered_at FROM waitlist ${f.sql} ORDER BY id DESC LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`, f.params),
     ];
     res.send(listPage({ home: home(), totals: totals.rows[0], cities: cities.rows, rows: rows.rows, count: Number(count.rows[0].n), page, pageSize: PAGE_SIZE, status: f.status, city: f.city }));
   }));
@@ -288,10 +291,10 @@ export function createWaitlistRouter({ getDb, env = process.env, sendInvite = se
 
   panel.get('/liste.csv', guard(async (req, res, d) => {
     const f = filters(req.query);
-    const { rows } = await d.query(`SELECT email, city, lang, status, consent_at FROM waitlist ${f.sql} ORDER BY id`, f.params);
+    const { rows } = await d.query(`SELECT email, city, country, lang, status, consent_at FROM waitlist ${f.sql} ORDER BY id`, f.params);
     // Excel formül sanmasın: = + - @ ile başlayan değerin önüne ' konur
     const cell = (v) => `"${String(v).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
-    const lines = [['eposta', 'sehir', 'dil', 'durum', 'kayit'], ...rows.map((r) => [r.email, r.city, r.lang, r.status, new Date(r.consent_at).toISOString()])];
+    const lines = [['eposta', 'sehir', 'ulke', 'dil', 'durum', 'kayit'], ...rows.map((r) => [r.email, r.city, r.country || '', r.lang, r.status, new Date(r.consent_at).toISOString()])];
     res.setHeader('Content-Disposition', 'attachment; filename="bekleme-listesi.csv"');
     res.type('text/csv; charset=utf-8').send(`\ufeff${lines.map((l) => l.map(cell).join(';')).join('\r\n')}`);
   }));

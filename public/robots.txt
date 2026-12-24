@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /login
+Disallow: /desk
+Disallow: /stamp
+Disallow: /cards
+Disallow: /gallery
+Disallow: /penpals
+Disallow: /profile
+Disallow: /settings
+Disallow: /summary
+Disallow: /print
+
+Sitemap: https://sentbyiris.com/sitemap.xml

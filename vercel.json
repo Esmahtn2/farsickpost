@@ -5,6 +5,49 @@
   "outputDirectory": "dist",
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=()"
+        }
+      ]
+    },
+    {
+      "source": "/:sayfa(login|desk|stamp|cards|atlas|album|gallery|penpals|profile|settings|ledger|summary|print)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/@:kullanici",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/assets/v2/(.*)",
       "headers": [
         {
@@ -28,7 +71,11 @@
       "destination": "/api"
     },
     {
-      "source": "/(.*)",
+      "source": "/:sayfa(login|desk|stamp|cards|atlas|album|gallery|penpals|profile|settings|ledger|summary|print)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/@:kullanici",
       "destination": "/index.html"
     }
   ]

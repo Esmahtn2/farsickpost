@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found | Sent by Iris</title>
+    <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        grid-template-rows: 4px 1fr;
+        background: #f4efe6;
+        color: #1c2633;
+        font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
+        font-size: 1.125rem;
+        line-height: 1.6;
+      }
+      .stripe {
+        background: linear-gradient(90deg, #c8635a 0%, #dc9a5c 17%, #e3cd7c 34%, #93bd8e 51%, #7fb0cf 68%, #8a90c6 84%, #ad88bd 100%);
+      }
+      main {
+        width: min(100% - 2.5rem, 34rem);
+        margin: 0 auto;
+        padding: 3rem 0 4rem;
+        align-self: center;
+      }
+      img {
+        display: block;
+        width: auto;
+        height: 34px;
+        margin-bottom: 2.5rem;
+      }
+      h1 {
+        margin: 0 0 0.6rem;
+        font-size: clamp(2rem, 6vw, 2.8rem);
+        font-weight: 500;
+        line-height: 1.15;
+      }
+      p {
+        margin: 0 0 1.4rem;
+      }
+      a.button {
+        display: inline-block;
+        padding: 0.7rem 1.4rem;
+        border-radius: 999px;
+        background: #b5533c;
+        color: #f4efe6;
+        text-decoration: none;
+      }
+      a.button:hover,
+      a.button:focus-visible {
+        background: #9c4530;
+      }
+      .tr {
+        margin-top: 2.2rem;
+        padding-top: 1.4rem;
+        border-top: 1px solid rgba(28, 38, 51, 0.15);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stripe"></div>
+    <main>
+      <a href="/"><img src="/logo.png" alt="Sent by Iris" width="172" height="40" /></a>
+      <h1>This letter went astray.</h1>
+      <p>The page you were looking for is not at this address. It may have moved, or the link may be mistyped.</p>
+      <a class="button" href="/">Back to the start</a>
+      <div class="tr" lang="tr">
+        <p>Aradığın sayfa bu adreste yok. Taşınmış ya da bağlantı yanlış yazılmış olabilir.</p>
+        <a class="button" href="/">Başa dön</a>
+      </div>
+    </main>
+  </body>
+</html>

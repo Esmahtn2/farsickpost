@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { countryOptions } from '../content/countries.js';
 import { postcard } from '../content/postcard.js';
 import '../styles/postcard.css';
 
@@ -62,7 +63,7 @@ function WaxSeal() {
 export default function PostcardForm({ lang, disabled = false }) {
   const t = postcard[lang];
   const uid = useId();
-  const [values, setValues] = useState({ email: '', city: '', consent: false, website: '' });
+  const [values, setValues] = useState({ email: '', city: '', country: '', consent: false, website: '' });
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | sent
   const sent = status === 'sent';
@@ -80,6 +81,7 @@ export default function PostcardForm({ lang, disabled = false }) {
     const city = values.city.trim();
     if (email.length > 254 || !EMAIL_PATTERN.test(email)) found.email = 'email';
     if (city.length < 2 || city.length > 100) found.city = 'city';
+    if (!values.country) found.country = 'country';
     if (!values.consent) found.consent = 'consent';
     return found;
   };
@@ -90,7 +92,7 @@ export default function PostcardForm({ lang, disabled = false }) {
 
     const found = validate();
     setErrors(found);
-    const first = ['email', 'city', 'consent'].find((name) => found[name]);
+    const first = ['email', 'city', 'country', 'consent'].find((name) => found[name]);
     if (first) {
       event.currentTarget.elements[first]?.focus();
       return;
@@ -105,6 +107,7 @@ export default function PostcardForm({ lang, disabled = false }) {
     const payload = {
       email: values.email.trim(),
       city: values.city.trim(),
+      country: values.country,
       lang,
       consent: true,
     };
@@ -208,6 +211,30 @@ export default function PostcardForm({ lang, disabled = false }) {
                 )}
               </div>
               {errorText('city')}
+            </div>
+
+            {/* Ülke: kimin nereden yazdığını bilmek ilk davetleri dengelemeye yarar */}
+            <div className="postcard__field postcard__field--country">
+              <select
+                id={`${uid}-country`}
+                name="country"
+                autoComplete="country"
+                required
+                disabled={locked}
+                value={values.country}
+                onChange={set('country')}
+                aria-label={t.country}
+                aria-invalid={errors.country ? 'true' : undefined}
+                aria-describedby={errors.country ? errorId('country') : undefined}
+              >
+                <option value="">{t.country}</option>
+                {countryOptions(lang).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              {errorText('country')}
             </div>
           </>
         )}

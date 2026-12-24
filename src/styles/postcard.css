@@ -117,6 +117,51 @@
   caret-color: var(--cream);
 }
 
+/* Ülke seçimi: girişlerle aynı çizgi, aynı yazı */
+.postcard__field select {
+  width: 100%;
+  max-width: 19em;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.14em 1.2em 0.08em 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23d8cdb8' stroke-width='1.4'/%3E%3C/svg%3E")
+    no-repeat right 0.2em center;
+  color: var(--cream);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  letter-spacing: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.postcard__field select:invalid,
+.postcard__field select option[value=''] {
+  color: color-mix(in srgb, var(--cream) 62%, transparent);
+}
+
+/* Açılan liste koyu kâğıtta okunur kalsın */
+.postcard__field select option {
+  background: #17181b;
+  color: #f1e8d6;
+}
+
+.postcard__field select:hover:not(:disabled) {
+  border-bottom-color: var(--cream);
+}
+
+.postcard__field select[aria-invalid='true'] {
+  border-bottom-color: var(--warn);
+}
+
+.postcard__field select:disabled {
+  opacity: 0.7;
+}
+
 /* Gizli tuzak alanı */
 .postcard__trap {
   position: absolute;

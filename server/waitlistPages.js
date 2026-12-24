@@ -90,7 +90,7 @@ export function listPage({ home, totals, cities, rows, count, page: current, pag
   // Onaylı kaydın davet durumu: kayıt oldu / davet üretildi
   const invite = (r) => (r.status !== 'approved' ? '' : r.registered_at ? `, kayıt oldu ${esc(DATE.format(new Date(r.registered_at)))}` : r.invited_at ? `, davet üretildi ${esc(DATE.format(new Date(r.invited_at)))}` : ', davet yok');
   const item = (r) => `<article class="kayit"><div><strong>${esc(r.email)}</strong>
-      <p><span class="${esc(r.status)}">${LABELS[r.status]}</span>, ${esc(r.city)}, ${r.lang === 'tr' ? 'Türkçe' : 'İngilizce'}, ${esc(DATE.format(new Date(r.consent_at)))}${invite(r)}</p></div>
+      <p><span class="${esc(r.status)}">${LABELS[r.status]}</span>, ${esc(r.city)}${r.country ? ` (${esc(r.country)})` : ''}, ${r.lang === 'tr' ? 'Türkçe' : 'İngilizce'}, ${esc(DATE.format(new Date(r.consent_at)))}${invite(r)}</p></div>
       <div class="islem">${r.status !== 'approved' ? button(r.id, 'approved', 'Onayla') : ''}${r.status === 'approved' && !r.registered_at ? button(r.id, 'davet', 'Yeni davet bağlantısı') : ''}${r.status !== 'rejected' ? button(r.id, 'rejected', 'Reddet') : ''}${r.status !== 'pending' ? button(r.id, 'pending', 'Beklemeye al') : ''}
       <details><summary class="dugme">Sil</summary>${button(r.id, 'sil', 'Evet, kalıcı sil')}</details></div></article>`;
   const pages = Math.max(1, Math.ceil(count / pageSize));

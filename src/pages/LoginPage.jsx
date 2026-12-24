@@ -3,7 +3,7 @@ import { appCopy } from '../content/appCopy.js';
 import { apiRequest } from '../lib/api.js';
 import '../styles/login.css';
 
-export default function LoginPage({ lang, onAuthSuccess, onSignedOut, suspended = false }) {
+export default function LoginPage({ lang, onAuthSuccess, onSignedOut, suspended = false, devMode = false }) {
   const t = appCopy[lang].login;
   // '/login?sifirla=<bağlantıdaki anahtar>': e-postayla (ya da elden) gelen şifre yenileme bağlantısı.
   const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('sifirla') || '');
@@ -31,6 +31,8 @@ export default function LoginPage({ lang, onAuthSuccess, onSignedOut, suspended 
   const [forgotSent, setForgotSent] = useState(false);
 
   const isRegister = mode === 'register';
+  // Canlıda kayıt yalnızca davetle: davet bağlantısı olmadan gelen kişiye form yerine bekleme listesi gösterilir.
+  const inviteOnly = isRegister && !invite && !devMode;
   const isForgot = mode === 'forgot';
   const isReset = mode === 'reset';
   const emailLocked = isRegister && Boolean(inviteEmail);
@@ -246,7 +248,16 @@ export default function LoginPage({ lang, onAuthSuccess, onSignedOut, suspended 
         </div>
 
         <h1 className="login-sheet__title">{isRegister ? t.registerTitle : t.loginTitle}</h1>
-        <p className="login-sheet__lead">{isRegister ? t.registerLead : t.loginLead}</p>
+        <p className="login-sheet__lead">
+          {inviteOnly ? t.errors.invite_required : isRegister ? t.registerLead : t.loginLead}
+        </p>
+        {inviteOnly && (
+          <p className="login-aside">
+            <a className="iris-btn" href="/#join">
+              {t.waitlistLink}
+            </a>
+          </p>
+        )}
 
         {!isRegister && (notice || suspended) && (
           <p className={notice ? 'iris-notice iris-notice--ok login-notice' : 'iris-notice login-notice'} role="status">
@@ -254,7 +265,7 @@ export default function LoginPage({ lang, onAuthSuccess, onSignedOut, suspended 
           </p>
         )}
 
-        <form className="iris-form" onSubmit={onSubmit} noValidate>
+        <form className="iris-form" onSubmit={onSubmit} noValidate style={inviteOnly ? { display: 'none' } : undefined}>
           {isRegister && (
             <div className="iris-field">
               <label htmlFor="iris-auth-name">{t.nameLabel}</label>
